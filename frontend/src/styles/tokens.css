@@ -1,0 +1,119 @@
+/* MFT design tokens — see docs/design-guide/README.md §Design Tokens */
+
+:root,
+[data-theme='dark'] {
+  --bg-1: #0b0b0d;
+  --bg-2: #131316;
+  --bg-3: #1a1a1f;
+  --bg-4: #22222a;
+  --border: #2a2a35;
+  --border-strong: #3c3c4a;
+  --t1: #e0e0ec;
+  --t2: #8a8a9e;
+  --t3: #50505e;
+
+  --success: #3dd68c;
+  --success-dim: rgba(61, 214, 140, 0.13);
+  --warn: #f5a623;
+  --warn-dim: rgba(245, 166, 35, 0.13);
+  --err: #f06969;
+  --err-dim: rgba(240, 105, 105, 0.13);
+  --err-border: rgba(240, 105, 105, 0.3);
+}
+
+[data-theme='light'] {
+  --bg-1: #f0f0f3;
+  --bg-2: #fafafa;
+  --bg-3: #f5f5f8;
+  --bg-4: #ebebf0;
+  --border: #e0e0e8;
+  --border-strong: #c8c8d8;
+  --t1: #18181e;
+  --t2: #5a5a70;
+  --t3: #9898a8;
+}
+
+/* Accent palettes — swap on :root or <html>. Default is blue. */
+.accent-blue {
+  --accent: #4f8ef7;
+  --accent-hover: #6aa0ff;
+  --accent-dim: rgba(79, 142, 247, 0.13);
+}
+[data-theme='light'].accent-blue {
+  --accent: #2563eb;
+  --accent-hover: #3b82f6;
+  --accent-dim: rgba(37, 99, 235, 0.1);
+}
+.accent-purple {
+  --accent: #a78bfa;
+  --accent-hover: #c0a8ff;
+  --accent-dim: rgba(167, 139, 250, 0.13);
+}
+.accent-green {
+  --accent: #34d399;
+  --accent-hover: #5de8b0;
+  --accent-dim: rgba(52, 211, 153, 0.13);
+}
+.accent-amber {
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-dim: rgba(245, 158, 11, 0.13);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-1);
+  color: var(--t1);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes fadein {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slidein-bottom {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Animaciones globales (design guide §Animaciones) */
+button,
+a,
+[role='button'] {
+  transition: background-color 80ms ease, color 80ms ease, border-color 80ms ease, opacity 80ms ease;
+}
+
+aside,
+.panel-collapsible {
+  transition: width 200ms ease, opacity 150ms ease;
+}
+
+/* Foco visible accesible — anillo accent en cualquier elemento focusable por teclado */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Reduce motion para usuarios con esa preferencia */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

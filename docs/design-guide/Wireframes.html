@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Metadata Framework Tool — Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&display=swap">
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script type="text/babel" src="design-canvas.jsx"></script>
+  <script type="text/babel" src="wireframe-parts.jsx"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #111; font-family: 'Caveat', cursive; }
+    #root { width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { DesignCanvas, DCSection, DCArtboard } = window;
+const {
+  W, Row, Col, Sp, WText, WAppBar, WBtn, WInput, WSelect, WTextarea, WCheckbox,
+  WPanel, WNavItem, WTag, WBadge, WWarn, WSteps, WDragZone, WFieldCard,
+  WNote, WDivider, WTableRow, WBreadcrumb, WLogLine
+} = window;
+
+// ─── SCREENS ────────────────────────────────────────────────────────────────
+
+/* SHELL A — Sidebar clásico */
+function ShellSidebar() {
+  return (
+    <Col gap={0} style={{ width:1100, height:680, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Metadata Framework Tool" right={
+        <Row gap={6}><WBtn label="Ayuda" sm /><WBtn label="⚙" sm /></Row>
+      }/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        <Col gap={0} style={{ width:188, background:'#fafafa', borderRight:W.border, flexShrink:0, paddingTop:6 }}>
+          <WText s={10} c='#bbb' style={{ padding:'4px 14px 2px', letterSpacing:1 }}>CONEXIONES</WText>
+          <WNavItem icon="◉" label="northwind_db" active />
+          <WNavItem icon="○" label="crm_prod" />
+          <WNavItem icon="○" label="inventory_v2" />
+          <WDivider />
+          <WText s={10} c='#bbb' style={{ padding:'8px 14px 2px', letterSpacing:1 }}>MÓDULOS</WText>
+          <WNavItem icon="⬡" label="Schema Ingestion" />
+          <WNavItem icon="✦" label="Form Designer" />
+          <WNavItem icon="▶" label="Runtime" />
+          <div style={{ flex:1 }}/>
+          <WDivider />
+          <WNavItem icon="○" label="Configuración" muted />
+        </Col>
+        <Col gap={0} style={{ flex:1, overflow:'hidden' }}>
+          <WBreadcrumb items={['Proyectos', 'northwind_db', 'Entidades']}/>
+          <Col gap={12} style={{ flex:1, padding:16, overflow:'hidden' }}>
+            <Row justify='space-between' align='center'>
+              <WText s={18} w={700}>northwind_db — Entidades</WText>
+              <Row gap={8}>
+                <WBtn label="Re-ingestar" />
+                <WBtn label="+ Nuevo Formulario" primary />
+              </Row>
+            </Row>
+            <WTableRow header cells={[{v:'Entidad',flex:2},{v:'Tabla física',flex:2},{v:'Attrs'},{v:'Forms'},{v:'Ingesta',flex:1.5}]}/>
+            {[
+              ['customers','public.customers','11','2','hace 2 días'],
+              ['orders','public.orders','8','1','hace 2 días'],
+              ['products','public.products','15','2','hace 2 días'],
+              ['suppliers','public.suppliers','9','0','hace 2 días'],
+              ['categories','public.categories','6','1','hace 2 días'],
+            ].map(([e,t,a,f,d],i) => (
+              <WTableRow key={i} alt={i%2===1} cells={[
+                {v:<WText s={13} w={600}>{e}</WText>,flex:2},
+                {v:<WText s={11} c='#888' style={{fontFamily:'monospace'}}>{t}</WText>,flex:2},
+                {v:a},{v:f},
+                {v:<WText s={11} c='#aaa'>{d}</WText>,flex:1.5}
+              ]} actions={<Row gap={4}><WBtn label="Diseñar" sm /><WBtn label="Ejecutar" sm /></Row>}/>
+            ))}
+            <WNote text="Click en 'Diseñar' → Form Designer sobre esa entidad · 'Ejecutar' → Runtime" style={{ alignSelf:'flex-start', marginTop:4 }}/>
+          </Col>
+        </Col>
+      </Row>
+    </Col>
+  );
+}
+
+/* SHELL B — Top Nav + context tabs */
+function ShellTopNav() {
+  return (
+    <Col gap={0} style={{ width:1100, height:680, background:'#fff', overflow:'hidden' }}>
+      <Row style={{ background:'#1c1c1c', padding:'0 16px', borderBottom:W.border, flexShrink:0, height:44 }} align='center' justify='space-between'>
+        <Row gap={10} align='center'>
+          <div style={{ width:22, height:22, background:'#fff', border:W.border, display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <WText s={12} w={700} c='#1a1a1a'>M</WText>
+          </div>
+          <WText s={14} w={700} c='#fff'>Metadata Framework Tool</WText>
+          <WTag label="Beta" bg="#3b3b3b" c="#aaa" />
+        </Row>
+        <Row gap={0}>
+          {['Conexiones','Proyectos','Form Designer','Runtime'].map((t,i) => (
+            <div key={t} style={{ padding:'12px 18px', fontFamily:W.font, fontSize:13, borderBottom:`2px solid ${i===2 ? '#fff' : 'transparent'}`, color: i===2 ? '#fff' : '#888', cursor:'default' }}>{t}</div>
+          ))}
+        </Row>
+      </Row>
+      {/* Context tabs */}
+      <Row gap={0} style={{ background:'#f4f4f4', borderBottom:W.border, padding:'0 16px', flexShrink:0 }}>
+        {['Ingesta de Esquema','Diseño de Formularios','Ejecución (Runtime)'].map((t,i) => (
+          <div key={t} style={{ padding:'8px 20px', fontFamily:W.font, fontSize:13, borderBottom:`2px solid ${i===1 ? '#1c1c1c' : 'transparent'}`, color: i===1 ? '#1a1a1a' : '#999', cursor:'default', fontWeight: i===1 ? 700 : 400 }}>{t}</div>
+        ))}
+      </Row>
+      <WBreadcrumb items={['northwind_db','Form Designer','customers']}/>
+      {/* Content placeholder — mostrando Form Designer en este contexto */}
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        <Col gap={4} style={{ width:190, background:'#fafafa', borderRight:W.border, padding:10 }}>
+          <WText s={12} c='#bbb' style={{ letterSpacing:1 }}>ENTIDADES</WText>
+          {['customers','orders','products','suppliers','categories'].map((e,i) => (
+            <div key={e} style={{ padding:'5px 10px', border:W.border, background: i===0 ? '#dbeafe' : '#fff', fontFamily:W.font, fontSize:13, cursor:'default' }}>{e}</div>
+          ))}
+        </Col>
+        <Col gap={0} style={{ flex:1 }}>
+          <Row style={{ padding:'8px 16px', background:'#fafafa', borderBottom:W.border }} gap={8}>
+            <WTag label="CRUD Form" bg='#1c1c1c' c='#fff'/>
+            <WTag label="List/Search"/>
+            <div style={{ flex:1 }}/>
+            <WBtn label="Vista Previa" sm />
+            <WBtn label="Guardar" primary sm />
+          </Row>
+          <Col gap={10} style={{ flex:1, padding:16 }}>
+            <WFieldCard label="Nombre Completo" type="TextInput" active />
+            <WFieldCard label="Email" type="TextInput" />
+            <WFieldCard label="País" type="Select (FK → countries)" />
+            <WDragZone h={50}/>
+          </Col>
+        </Col>
+        <WPanel title="Propiedades" w={220} headBg='#e0e0e0' bg='#fafafa' style={{ flexShrink:0, borderLeft:W.border }}>
+          <Col gap={8} style={{ padding:10 }}>
+            <WTag label="full_name · TextInput" bg='#dbeafe'/>
+            <WInput label="Etiqueta" val="Nombre Completo" w={195}/>
+            <WCheckbox label="Obligatorio" checked={true}/>
+            <WInput label="maxLength" val="100" w={100}/>
+          </Col>
+        </WPanel>
+      </Row>
+    </Col>
+  );
+}
+
+/* SHELL C — Hub Wizard */
+function ShellHub() {
+  const StepCard = ({ n, title, sub, stat, action, done }) => (
+    <Col gap={0} style={{ width:272, border: W.border, background: done ? '#f0fdf4' : '#fff', overflow:'hidden', flexShrink:0 }}>
+      <Row style={{ padding:'10px 14px', background: done ? '#dcfce7' : '#f0f0f0', borderBottom:W.border }} gap={8} align='center'>
+        <div style={{ width:26, height:26, border:W.border, background: done ? '#166534' : '#1c1c1c', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+          <WText s={13} c='#fff' w={700}>{done ? '✓' : n}</WText>
+        </div>
+        <WText s={15} w={700}>{title}</WText>
+      </Row>
+      <Col gap={8} style={{ padding:14, flex:1 }}>
+        <WText s={12} c='#666'>{sub}</WText>
+        <div style={{ border:W.borderDash, padding:'8px 10px', background:'#fafafa' }}>
+          <WText s={12} c='#888' italic>{stat}</WText>
+        </div>
+        <Sp/>
+        <WBtn label={action} primary={!done} sm />
+      </Col>
+    </Col>
+  );
+  return (
+    <Col gap={0} style={{ width:1100, height:680, background:'#f2f2f2', overflow:'hidden' }}>
+      <WAppBar title="Metadata Framework Tool" right={<Row gap={6}><WBtn label="Ayuda" sm /><WBtn label="⚙" sm /></Row>}/>
+      <Col gap={28} style={{ flex:1, padding:36, alignItems:'center', justifyContent:'center' }}>
+        <WText s={22} w={700}>¿Qué quieres hacer hoy?</WText>
+        <Row gap={0} align='center'>
+          <StepCard n="1" title="Conectar & Ingestar" sub="Conecta a PostgreSQL y genera artefactos de metadata automáticamente." stat="northwind_db · ✓ Conectado · 5 entidades, 54 attrs" action="Gestionar conexión →" done />
+          <Col align='center' style={{ padding:'0 10px', flexShrink:0 }}>
+            <div style={{ width:28, height:1, background:'#bbb' }}/>
+            <WText s={20} c='#bbb'>▶</WText>
+          </Col>
+          <StepCard n="2" title="Diseñar Formularios" sub="Arrastra atributos al lienzo y construye formularios CRUD y List/Search." stat="5 entidades · 3 formularios creados" action="Abrir Form Designer →" />
+          <Col align='center' style={{ padding:'0 10px', flexShrink:0 }}>
+            <div style={{ width:28, height:1, background:'#bbb' }}/>
+            <WText s={20} c='#bbb'>▶</WText>
+          </Col>
+          <StepCard n="3" title="Ejecutar Formularios" sub="Renderiza y opera CRUD sobre tus tablas sin escribir código." stat="3 formularios listos · Última ejecución: hoy" action="Ir a Runtime →" />
+        </Row>
+        <WDivider label="proyectos recientes"/>
+        <Row gap={8}>
+          {['northwind_db · 5 entidades','crm_prod · 12 entidades','inventory_v2 · 8 entidades'].map((p,i) => (
+            <div key={i} style={{ border:W.border, background:'#fff', padding:'6px 16px', fontFamily:W.font, fontSize:13, cursor:'default' }}>{p}</div>
+          ))}
+          <WBtn label="+ Nueva conexión" />
+        </Row>
+      </Col>
+    </Col>
+  );
+}
+
+/* INGESTION A — Wizard (paso 2: preview tablas) */
+function IngestWizard() {
+  return (
+    <Col gap={0} style={{ width:1200, height:720, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Schema Ingestion — northwind_db" right={<WBtn label="✕ Cancelar" sm />}/>
+      <WSteps steps={['Conexión','Preview Tablas','Ejecutar Ingesta','Reporte']} active={1}/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        <Col gap={0} style={{ flex:1, borderRight:W.border }}>
+          <Row style={{ padding:'10px 16px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={14} w={700}>Selecciona las tablas a ingestar</WText>
+            <Row gap={10} align='center'>
+              <WCheckbox label="Seleccionar todas" checked={true}/>
+              <WInput ph="Filtrar tablas..." w={180}/>
+            </Row>
+          </Row>
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <WTableRow header cells={[{v:'',flex:0.25},{v:'Tabla',flex:2.5},{v:'Columnas'},{v:'PK'},{v:'FKs'},{v:'Estado'}]}/>
+            {[
+              [true,'customers',11,'id (uuid)',3,'ok'],
+              [true,'orders',8,'order_id (int4)',2,'ok'],
+              [true,'products',15,'product_id (int4)',1,'ok'],
+              [true,'order_details',5,'id (int4)',2,'ok'],
+              [true,'categories',6,'category_id (int4)',0,'ok'],
+              [true,'suppliers',9,'supplier_id (int4)',0,'ok'],
+              [false,'pg_stat_user_tables',22,'—',0,'sin PK'],
+              [false,'session_log_temp',4,'—',0,'sin PK'],
+            ].map(([chk,tbl,cols,pk,fks,st],i) => (
+              <WTableRow key={i} alt={i%2===1} cells={[
+                {v:<WCheckbox checked={chk}/>,flex:0.25},
+                {v:<WText s={12} style={{fontFamily:'monospace'}}>{tbl}</WText>,flex:2.5},
+                {v:cols},
+                {v: pk!=='—' ? <WTag label={pk}/> : <WBadge ok={false} label="—"/>},
+                {v: fks>0 ? <WTag label={`${fks} FK`}/> : '—'},
+                {v: st==='ok' ? <WTag label="OK"/> : <WWarn label={st}/>}
+              ]}/>
+            ))}
+          </div>
+        </Col>
+        <Col gap={12} style={{ width:280, padding:16, background:'#fafafa', flexShrink:0 }}>
+          <WText s={15} w={700}>Resumen</WText>
+          <Col gap={0} style={{ border:W.border, background:'#fff' }}>
+            {[
+              ['Tablas descubiertas','8'],
+              ['A ingestar','6'],
+              ['Omitidas (sin PK)','2'],
+              ['Attrs estimados','~54'],
+              ['Relaciones FK','~8'],
+            ].map(([k,v],i) => (
+              <Row key={i} justify='space-between' style={{ padding:'7px 12px', borderBottom: i<4 ? '1px solid #eee' : 'none' }}>
+                <WText s={13} c={i===2?'#854d0e':'#1a1a1a'}>{k}</WText>
+                <WText s={13} w={700} c={i===2?'#854d0e':'#1a1a1a'}>{v}</WText>
+              </Row>
+            ))}
+          </Col>
+          <Col gap={4}>
+            <WWarn label="pg_stat_user_tables: sin PK"/>
+            <WWarn label="session_log_temp: sin PK"/>
+          </Col>
+          <div style={{ flex:1 }}/>
+          <WBtn label="← Anterior" />
+          <WBtn label="Ejecutar Ingesta →" primary />
+          <WNote text="Re-ingesta aplica wipe & reload de Entities/Attributes. FormDefinitions se conservan." style={{ fontSize:11 }}/>
+        </Col>
+      </Row>
+    </Col>
+  );
+}
+
+/* INGESTION B — All-in-one */
+function IngestAllInOne() {
+  return (
+    <Col gap={0} style={{ width:1200, height:720, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Schema Ingestion" right={<WBtn label="+ Nueva Conexión" sm />}/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        {/* Left: Connection */}
+        <Col gap={0} style={{ width:300, borderRight:W.border, flexShrink:0, overflow:'hidden' }}>
+          <WPanel title="Conexión activa" headBg='#e0e0e0' bg='#fff' style={{ flex:'0 0 auto' }}>
+            <Col gap={8} style={{ padding:12 }}>
+              <WInput label="Host" val="localhost" w={270}/>
+              <Row gap={8}>
+                <WInput label="Puerto" val="5432" w={75}/>
+                <WInput label="Base de datos" val="northwind" w={175}/>
+              </Row>
+              <WInput label="Schema" val="public" w={270}/>
+              <WInput label="Usuario" val="app_user" w={270}/>
+              <WInput label="Contraseña" val="••••••••" w={270}/>
+              <Row gap={8} align='center'>
+                <WBtn label="Probar Conexión"/>
+                <WBadge ok label="Conectado"/>
+              </Row>
+            </Col>
+          </WPanel>
+          <WDivider label="proyectos anteriores"/>
+          <Col gap={6} style={{ flex:1, padding:'8px 10px' }}>
+            {['northwind_db (activo)','crm_prod','inventory_v2'].map((p,i) => (
+              <div key={i} style={{ border: i===0 ? '2px solid #1c1c1c' : W.border, background: i===0 ? '#dbeafe' : '#fff', padding:'6px 12px', fontFamily:W.font, fontSize:13, cursor:'default' }}>
+                {i===0 && <WBadge ok label="activo"/>} {p}
+              </div>
+            ))}
+          </Col>
+          <div style={{ padding:12, borderTop:W.border }}>
+            <WBtn label="▶ Ejecutar Ingesta" primary style={{ width:'100%' }}/>
+          </div>
+        </Col>
+        {/* Center: Tables */}
+        <Col gap={0} style={{ flex:1, borderRight:W.border }}>
+          <Row style={{ padding:'10px 14px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={14} w={700}>Tablas descubiertas — northwind (12)</WText>
+            <WCheckbox label="Sel. todas" checked={true}/>
+          </Row>
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <WTableRow header cells={[{v:'',flex:0.25},{v:'Tabla',flex:2.2},{v:'Cols'},{v:'PK'},{v:'Estado'}]}/>
+            {[
+              [true,'customers',11,true,''],
+              [true,'orders',8,true,''],
+              [true,'products',15,true,''],
+              [true,'order_details',5,true,''],
+              [true,'categories',6,true,''],
+              [true,'suppliers',9,true,''],
+              [false,'pg_stat_user_tables',22,false,'sin PK'],
+              [false,'session_log_temp',4,false,'sin PK'],
+            ].map(([chk,tbl,cols,pk,note],i) => (
+              <WTableRow key={i} alt={i%2===1} cells={[
+                {v:<WCheckbox checked={chk}/>,flex:0.25},
+                {v:<WText s={12} style={{fontFamily:'monospace'}}>{tbl}</WText>,flex:2.2},
+                {v:cols},
+                {v: pk ? <WBadge ok label="✓"/> : <WBadge ok={false} label="✗"/>},
+                {v: note ? <WWarn label={note}/> : <WTag label="OK"/>}
+              ]}/>
+            ))}
+          </div>
+        </Col>
+        {/* Right: Log */}
+        <Col gap={0} style={{ width:300, flexShrink:0 }}>
+          <Row style={{ padding:'10px 14px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={14} w={700}>Log de ingesta</WText>
+            <WTag label="✓ Completado" bg='#dcfce7' c='#166534'/>
+          </Row>
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <WLogLine ok text="Conectado a northwind:public"/>
+            <WLogLine ok text="12 tablas descubiertas en pg_catalog"/>
+            <WLogLine ok text="Entity 'customers' creada · 10 attrs"/>
+            <WLogLine ok text="Entity 'orders' creada · 7 attrs"/>
+            <WLogLine ok text="Entity 'products' creada · 14 attrs"/>
+            <WLogLine ok text="Entity 'order_details' creada · 4 attrs"/>
+            <WLogLine ok text="Entity 'categories' creada · 5 attrs"/>
+            <WLogLine ok text="Entity 'suppliers' creada · 8 attrs"/>
+            <WLogLine warn ok={false} text="'pg_stat_user_tables' omitida: sin PK"/>
+            <WLogLine warn ok={false} text="'session_log_temp' omitida: sin PK"/>
+            <WLogLine warn ok={false} text="Col 'search_vector' omitida: tsvector"/>
+            <WLogLine ok text="4 relaciones FK detectadas"/>
+            <WLogLine ok text="6 Entities · 48 Attributes · 4 Relations"/>
+          </div>
+          <Col gap={6} style={{ padding:12, borderTop:W.border }}>
+            <Row justify='space-between'>
+              <WText s={12} c='#166534'>✓ 6 entidades</WText>
+              <WText s={12} c='#854d0e'>⚠ 2 omitidas</WText>
+            </Row>
+            <WBtn label="Ver Reporte Completo" style={{ width:'100%' }}/>
+            <WBtn label="Ir a Form Designer →" primary style={{ width:'100%' }}/>
+          </Col>
+        </Col>
+      </Row>
+    </Col>
+  );
+}
+
+/* FORM DESIGNER A — 3 Paneles */
+function DesignerThreePanel() {
+  return (
+    <Col gap={0} style={{ width:1200, height:750, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Form Designer" right={<Row gap={6}><WBtn label="Vista Previa" sm /><WBtn label="Guardar" primary sm /></Row>}/>
+      <Row style={{ padding:'7px 16px', background:'#fafafa', borderBottom:W.border, flexShrink:0 }} gap={12} align='center'>
+        <WText s={13} c='#888'>Entidad:</WText>
+        <WSelect val="customers ▾" w={170}/>
+        <div style={{ width:1, height:24, background:'#ddd' }}/>
+        <Row gap={0}>
+          {['CRUD Form','List / Search'].map((t,i) => (
+            <div key={t} style={{ padding:'4px 14px', border:W.border, background: i===0 ? '#1c1c1c' : '#fff', color: i===0 ? '#fff' : '#888', fontFamily:W.font, fontSize:13, cursor:'default' }}>{t}</div>
+          ))}
+        </Row>
+        <div style={{ flex:1 }}/>
+        <WNote text="Arrastra atributos desde la paleta al lienzo" style={{ padding:'3px 8px', fontSize:11 }}/>
+      </Row>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        {/* Paleta */}
+        <WPanel title="Atributos — customers" w={205} headBg='#e0e0e0' bg='#f7f7f7' style={{ flexShrink:0, borderRight:W.border }}>
+          <Col gap={5} style={{ padding:8 }}>
+            <WText s={11} c='#bbb' italic>Arrastra →</WText>
+            {[
+              {n:'id',t:'uuid',flag:'PK',used:false},
+              {n:'full_name',t:'string',flag:'',used:true},
+              {n:'email',t:'string',flag:'',used:true},
+              {n:'phone',t:'string',flag:'',used:false},
+              {n:'country_id',t:'uuid',flag:'FK',used:true},
+              {n:'created_at',t:'datetime',flag:'',used:false},
+              {n:'is_active',t:'boolean',flag:'',used:false},
+            ].map((a,i) => (
+              <div key={i} style={{ border:W.border, background: a.used ? '#e8f0ff' : '#fff', padding:'4px 8px', cursor: a.used ? 'not-allowed' : 'grab', opacity: a.used ? 0.55 : 1 }}>
+                <Row justify='space-between' align='center'>
+                  <WText s={12} w={600}>{a.n}</WText>
+                  {a.flag && <WTag label={a.flag} bg={a.flag==='PK'?'#fef9c3':'#e0f2fe'}/>}
+                </Row>
+                <WText s={10} c='#aaa'>{a.t}</WText>
+              </div>
+            ))}
+            <WNote text="Azul = ya en lienzo" style={{ fontSize:10, padding:'3px 6px', marginTop:4 }}/>
+          </Col>
+        </WPanel>
+        {/* Canvas */}
+        <Col gap={0} style={{ flex:1, borderRight:W.border }}>
+          <Row style={{ padding:'6px 12px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={12} c='#888'>Lienzo — reordena arrastrando</WText>
+            <WTag label="3 campos"/>
+          </Row>
+          <Col gap={10} style={{ flex:1, padding:16 }}>
+            <WFieldCard label="Nombre Completo" type="TextInput" active />
+            <WFieldCard label="Email" type="TextInput" />
+            <WFieldCard label="País" type="Select · FK → countries" />
+            <WDragZone h={56}/>
+            <WNote text="El campo activo (borde negro) muestra sus propiedades a la derecha" />
+          </Col>
+        </Col>
+        {/* Propiedades */}
+        <WPanel title="Propiedades del campo" w={235} headBg='#e0e0e0' bg='#fafafa' style={{ flexShrink:0 }}>
+          <Col gap={8} style={{ padding:12 }}>
+            <WText s={12} c='#888'>Campo seleccionado:</WText>
+            <WTag label="full_name · TextInput" bg='#dbeafe'/>
+            <WInput label="Etiqueta visible" val="Nombre Completo" w={208}/>
+            <WInput label="Placeholder" val="Ej: Ana García" w={208}/>
+            <WCheckbox label="Obligatorio *" checked={true}/>
+            <WInput label="Texto de ayuda" ph="Hint para el usuario" w={208}/>
+            <WDivider label="validaciones"/>
+            <Row gap={6} align='center'>
+              <WText s={12} c='#555' style={{ width:70 }}>maxLength</WText>
+              <WInput val="100" w={70}/>
+            </Row>
+            <Row gap={6} align='center'>
+              <WText s={12} c='#555' style={{ width:70 }}>minLength</WText>
+              <WInput val="2" w={70}/>
+            </Row>
+            <WDivider/>
+            <WBtn label="✕ Quitar del lienzo" danger sm />
+          </Col>
+        </WPanel>
+      </Row>
+    </Col>
+  );
+}
+
+/* FORM DESIGNER B — Canvas expandido + panel flotante */
+function DesignerExpanded() {
+  return (
+    <Col gap={0} style={{ width:1200, height:750, background:'#fff', overflow:'hidden', position:'relative' }}>
+      <WAppBar title="Form Designer — customers / CRUD Form" right={<Row gap={6}><WBtn label="← Entidades" sm /><WBtn label="Vista Previa" sm /><WBtn label="Guardar" primary sm /></Row>}/>
+      {/* Horizontal chips */}
+      <Row style={{ padding:'8px 16px', background:'#f0f0f0', borderBottom:W.border, flexShrink:0, overflowX:'auto' }} gap={6} align='center'>
+        <WText s={12} c='#888'>Atributos disponibles:</WText>
+        {[
+          {n:'id',flag:'PK',used:false},
+          {n:'full_name',flag:'',used:true},
+          {n:'email',flag:'',used:true},
+          {n:'phone',flag:'',used:false},
+          {n:'country_id',flag:'FK',used:true},
+          {n:'created_at',flag:'',used:false},
+          {n:'is_active',flag:'',used:false},
+        ].map((a,i) => (
+          <div key={i} style={{ border:W.border, padding:'3px 10px', background: a.used ? '#dbeafe' : '#fff', opacity: a.used ? 0.45 : 1, cursor: a.used ? 'not-allowed' : 'grab', flexShrink:0 }}>
+            <Row gap={4} align='center'>
+              <WText s={12}>{a.n}</WText>
+              {a.flag && <WTag label={a.flag} bg={a.flag==='PK'?'#fef9c3':'#e0f2fe'}/>}
+            </Row>
+          </div>
+        ))}
+        <WNote text="Azul = en uso" style={{ fontSize:10, padding:'2px 6px', flexShrink:0 }}/>
+      </Row>
+      {/* Large canvas */}
+      <div style={{ flex:1, padding:28, background:'#fafafa', overflow:'hidden', position:'relative' }}>
+        <Col gap={14} style={{ maxWidth:720 }}>
+          <Row gap={14}>
+            <WFieldCard label="Nombre Completo" type="TextInput" active style={{ flex:1 }}/>
+            <WFieldCard label="Email" type="TextInput" style={{ flex:1 }}/>
+          </Row>
+          <WFieldCard label="País" type="Select (FK → countries)" style={{ width:340 }}/>
+          <WDragZone label="― ― arrastra más atributos aquí ― ―" h={54} style={{ maxWidth:720 }}/>
+        </Col>
+        <WNote text="Puedes usar 2 columnas — arrastra para reorganizar en grid" style={{ position:'absolute', top:28, right:28, maxWidth:190 }}/>
+        {/* Floating properties panel */}
+        <div style={{ position:'absolute', bottom:16, right:16, width:260, border:'2px solid #1c1c1c', background:'#fff', boxShadow:'4px 4px 0 #ccc' }}>
+          <Row style={{ padding:'7px 12px', background:'#1c1c1c', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={13} w={700} c='#fff'>Propiedades</WText>
+            <WText s={13} c='#888' style={{ cursor:'default' }}>✕</WText>
+          </Row>
+          <Col gap={8} style={{ padding:12 }}>
+            <WTag label="full_name · TextInput" bg='#dbeafe'/>
+            <WInput label="Etiqueta" val="Nombre Completo" w={230}/>
+            <WCheckbox label="Obligatorio" checked={true}/>
+            <Row gap={6} align='center'>
+              <WText s={12} c='#555'>maxLength</WText>
+              <WInput val="100" w={80}/>
+            </Row>
+            <WBtn label="✕ Quitar del lienzo" danger sm />
+          </Col>
+        </div>
+      </div>
+    </Col>
+  );
+}
+
+/* RUNTIME — List, filtros en barra superior */
+function RuntimeListBar() {
+  const rows = [
+    ['Ana García','ana.garcia@email.com','México','12/03/2024',true],
+    ['John Smith','john.smith@email.com','USA','05/01/2024',true],
+    ['Marie Dupont','marie.dupont@email.com','Francia','20/11/2023',false],
+    ['Carlos Ruiz','carlos.ruiz@email.com','Argentina','08/06/2024',true],
+    ['Yuki Tanaka','yuki.t@email.com','Japón','14/02/2024',true],
+    ['Lisa Müller','lisa.m@email.com','Alemania','30/09/2023',true],
+    ['Pedro Costa','pedro.c@email.com','Brasil','22/04/2024',false],
+    ['Sarah Lee','sarah.lee@email.com','USA','11/07/2024',true],
+  ];
+  return (
+    <Col gap={0} style={{ width:1150, height:700, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Runtime — customers · Listado" right={<WBtn label="+ Nuevo Registro" primary sm />}/>
+      <WBreadcrumb items={['northwind_db','customers','Listado']}/>
+      <Row style={{ padding:'10px 16px', background:'#fafafa', borderBottom:W.border, flexShrink:0 }} gap={8} align='flex-end'>
+        <WSelect label="Campo" val="full_name ▾" w={155}/>
+        <WSelect label="Condición" val="contiene ▾" w={120}/>
+        <WInput label="Valor" ph="Buscar..." w={210}/>
+        <WBtn label="Buscar" primary style={{ alignSelf:'flex-end' }}/>
+        <WBtn label="Limpiar" style={{ alignSelf:'flex-end' }}/>
+        <div style={{ flex:1 }}/>
+        <WText s={12} c='#aaa' style={{ alignSelf:'flex-end' }}>347 resultados</WText>
+      </Row>
+      <div style={{ flex:1, overflow:'hidden' }}>
+        <WTableRow header cells={[{v:'Nombre Completo',flex:2},{v:'Email',flex:2.2},{v:'País'},{v:'Alta',flex:1.2},{v:'Activo',flex:0.6},{v:'',flex:0.7}]}/>
+        {rows.map(([n,e,p,d,a],i) => (
+          <WTableRow key={i} alt={i%2===1}
+            cells={[
+              {v:<WText s={13} w={600}>{n}</WText>,flex:2},
+              {v:<WText s={12} c='#555'>{e}</WText>,flex:2.2},
+              {v:p},{v:<WText s={11} c='#aaa'>{d}</WText>,flex:1.2},
+              {v:<WBadge ok={a} label={a?'Sí':'No'}/>,flex:0.6},
+              {v:'',flex:0.7}
+            ]}
+            actions={<Row gap={3}><WBtn label="✎" sm /><WBtn label="✕" danger sm /></Row>}
+          />
+        ))}
+      </div>
+      <Row style={{ padding:'8px 16px', background:'#fafafa', borderTop:W.border, flexShrink:0 }} justify='space-between' align='center'>
+        <WText s={12} c='#888'>Mostrando 1–25 de 347 · 25 por pág</WText>
+        <Row gap={4}>
+          <WBtn label="← Anterior" sm />
+          {[1,2,3,'…',14].map((p,i) => (
+            <div key={i} style={{ padding:'2px 9px', border:W.border, background: p===1 ? '#1c1c1c' : '#fff', color: p===1 ? '#fff' : '#1a1a1a', fontFamily:W.font, fontSize:12, cursor:'default' }}>{p}</div>
+          ))}
+          <WBtn label="Siguiente →" sm />
+        </Row>
+      </Row>
+    </Col>
+  );
+}
+
+/* RUNTIME — List, filtros en sidebar */
+function RuntimeListSidebar() {
+  return (
+    <Col gap={0} style={{ width:1150, height:700, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Runtime — customers · Listado" right={<WBtn label="+ Nuevo Registro" primary sm />}/>
+      <WBreadcrumb items={['northwind_db','customers','Listado']}/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        <WPanel title="Filtros" w={215} headBg='#e0e0e0' bg='#f7f7f7' style={{ flexShrink:0, borderRight:W.border }}>
+          <Col gap={0} style={{ padding:12, gap:10 }}>
+            <WInput label="Nombre" ph="Buscar..." w={188}/>
+            <WSelect label="Modo" val="contiene ▾" w={188}/>
+            <WDivider/>
+            <WInput label="Email" ph="Buscar..." w={188}/>
+            <WDivider/>
+            <WSelect label="País" val="Todos ▾" w={188}/>
+            <WDivider/>
+            <WSelect label="Activo" val="Todos ▾" w={188}/>
+            <Sp n={2}/>
+            <WBtn label="Buscar" primary style={{ width:'100%' }}/>
+            <WBtn label="Limpiar" style={{ width:'100%' }}/>
+            <WNote text="Modo 'semántico' disponible en v2" style={{ fontSize:10 }}/>
+          </Col>
+        </WPanel>
+        <Col gap={0} style={{ flex:1 }}>
+          <Row style={{ padding:'8px 14px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={13} c='#888'>347 registros · mostrando 1–25</WText>
+            <WSelect val="25 por página ▾" w={145}/>
+          </Row>
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <WTableRow header cells={[{v:'Nombre Completo',flex:2},{v:'Email',flex:2.2},{v:'País'},{v:'Activo',flex:0.6},{v:'',flex:0.7}]}/>
+            {[
+              ['Ana García','ana.garcia@email.com','México',true],
+              ['John Smith','john.smith@email.com','USA',true],
+              ['Marie Dupont','marie.dupont@email.com','Francia',false],
+              ['Carlos Ruiz','carlos.ruiz@email.com','Argentina',true],
+              ['Yuki Tanaka','yuki.t@email.com','Japón',true],
+              ['Lisa Müller','lisa.m@email.com','Alemania',true],
+              ['Pedro Costa','pedro.c@email.com','Brasil',false],
+            ].map(([n,e,p,a],i) => (
+              <WTableRow key={i} alt={i%2===1}
+                cells={[
+                  {v:<WText s={13} w={600}>{n}</WText>,flex:2},
+                  {v:<WText s={12} c='#555'>{e}</WText>,flex:2.2},
+                  {v:p},
+                  {v:<WBadge ok={a} label={a?'Sí':'No'}/>,flex:0.6},
+                  {v:'',flex:0.7}
+                ]}
+                actions={<Row gap={3}><WBtn label="✎" sm /><WBtn label="✕" danger sm /></Row>}
+              />
+            ))}
+          </div>
+          <Row style={{ padding:'8px 14px', background:'#fafafa', borderTop:W.border }} justify='space-between' align='center'>
+            <WText s={12} c='#888'>Pág 1 de 14</WText>
+            <Row gap={4}><WBtn label="← Anterior" sm /><WBtn label="Siguiente →" sm /></Row>
+          </Row>
+        </Col>
+      </Row>
+    </Col>
+  );
+}
+
+/* RUNTIME — CRUD Editar registro */
+function RuntimeCrudSingle() {
+  return (
+    <Col gap={0} style={{ width:1150, height:700, background:'#fff', overflow:'hidden' }}>
+      <WAppBar title="Runtime — customers · Editar Registro" right={<WBtn label="← Volver al listado" sm />}/>
+      <WBreadcrumb items={['northwind_db','customers','Listado','Editar #1042']}/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        <Col gap={16} style={{ flex:1, padding:24 }}>
+          <Row justify='space-between' align='center'>
+            <WText s={18} w={700}>Editar — Ana García</WText>
+            <WBtn label="🗑 Eliminar Registro" danger />
+          </Row>
+          <WDivider label="datos del cliente"/>
+          <Row gap={16} align='flex-start' wrap>
+            <WInput label="Nombre Completo" val="Ana García" req w={300}/>
+            <WInput label="Email" val="ana.garcia@email.com" req w={300}/>
+          </Row>
+          <Row gap={16} align='flex-start' wrap>
+            <WInput label="Teléfono" val="+52 555 1234-567" w={210}/>
+            <WSelect label="País" val="México ▾" req w={210}/>
+          </Row>
+          <Row gap={16} align='flex-start' wrap>
+            <WInput label="Fecha de Alta" val="12/03/2024" w={180}/>
+            <Col gap={2} style={{ paddingTop:18 }}>
+              <WCheckbox label="Cliente Activo" checked={true}/>
+            </Col>
+          </Row>
+          <WDivider/>
+          <Row gap={8}>
+            <WBtn label="Cancelar"/>
+            <WBtn label="✓ Guardar Cambios" primary/>
+          </Row>
+          <WNote text="Validación en cliente (required, maxLength, etc.) y re-validación en servidor antes de ejecutar UPDATE"/>
+        </Col>
+        <WPanel title="Metadata" w={230} headBg='#e0e0e0' bg='#fafafa' style={{ flexShrink:0, borderLeft:W.border }}>
+          <Col gap={0} style={{ padding:12, gap:8 }}>
+            <Row justify='space-between'><WText s={12} c='#888'>ID:</WText><WText s={12} style={{fontFamily:'monospace'}}>1042</WText></Row>
+            <Row justify='space-between'><WText s={12} c='#888'>Creado:</WText><WText s={12}>12/03/2024</WText></Row>
+            <WDivider/>
+            <WText s={12} c='#888'>Tabla física:</WText>
+            <WText s={11} style={{fontFamily:'monospace'}} c='#555'>public.customers</WText>
+            <WDivider/>
+            <WText s={12} c='#888'>Relaciones:</WText>
+            <div style={{ border:W.border, background:'#fff', padding:'5px 8px' }}>
+              <WText s={12}>orders: 3 registros</WText>
+            </div>
+            <WBtn label="Ver órdenes →" sm />
+            <WDivider/>
+            <WNote text="DELETE pide confirmación explícita antes de ejecutar" style={{ fontSize:10 }}/>
+          </Col>
+        </WPanel>
+      </Row>
+    </Col>
+  );
+}
+
+/* RUNTIME — Confirmación de Delete (modal) */
+function RuntimeCrudDelete() {
+  return (
+    <Col gap={0} style={{ width:1150, height:700, background:'#fff', overflow:'hidden', position:'relative' }}>
+      <WAppBar title="Runtime — customers · Listado" right={<WBtn label="+ Nuevo Registro" primary sm />}/>
+      <WBreadcrumb items={['northwind_db','customers','Listado']}/>
+      <div style={{ flex:1, overflow:'hidden', opacity:0.28, filter:'blur(1.5px)', pointerEvents:'none' }}>
+        <WTableRow header cells={[{v:'Nombre',flex:2},{v:'Email',flex:2},{v:'País'},{v:'Activo',flex:0.6},{v:'',flex:0.7}]}/>
+        {['Ana García','John Smith','Marie Dupont','Carlos Ruiz','Yuki Tanaka'].map((n,i) => (
+          <WTableRow key={i} alt={i%2===1} cells={[{v:n,flex:2},{v:'· · ·',flex:2},{v:'· · ·'},{v:'· · ·',flex:0.6},{v:'',flex:0.7}]}/>
+        ))}
+      </div>
+      <div style={{ position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center' }}>
+        <Col gap={0} style={{ width:450, border:'2px solid #1c1c1c', background:'#fff', boxShadow:'5px 5px 0 #ddd' }}>
+          <Row style={{ padding:'10px 16px', background:'#fee2e2', borderBottom:'2px solid #1c1c1c' }} gap={8} align='center'>
+            <WText s={16} w={700} c='#b91c1c'>⚠ Confirmar Eliminación</WText>
+          </Row>
+          <Col gap={12} style={{ padding:22 }}>
+            <WText s={14}>¿Estás seguro de que deseas eliminar este registro?</WText>
+            <div style={{ border:'1.5px solid #fca5a5', background:'#fef2f2', padding:'10px 14px' }}>
+              <Row justify='space-between'>
+                <WText s={13} c='#888'>Registro:</WText>
+                <WText s={13} w={700}>Ana García (ID: 1042)</WText>
+              </Row>
+              <Row justify='space-between' style={{ marginTop:4 }}>
+                <WText s={13} c='#888'>Tabla:</WText>
+                <WText s={12} style={{fontFamily:'monospace'}} c='#666'>public.customers</WText>
+              </Row>
+            </div>
+            <WText s={12} c='#888' italic>
+              Ejecuta DELETE FROM customers WHERE id = '1042' — operación irreversible.
+            </WText>
+            <Row gap={8} justify='flex-end'>
+              <WBtn label="Cancelar"/>
+              <WBtn label="Sí, eliminar registro" danger />
+            </Row>
+          </Col>
+        </Col>
+      </div>
+    </Col>
+  );
+}
+
+// ─── REVISADOS v2 ────────────────────────────────────────────────────────────
+
+/* HOME SCREEN — Revisada v2 (modal para conexiones) */
+function HomeRevised() {
+  const [connOpen, setConnOpen] = React.useState(true);
+  const [modal, setModal]       = React.useState(null); // null | 'new' | conn object
+
+  const tables = [
+    {e:'customers',    t:'public.customers',    a:11, f:2},
+    {e:'orders',       t:'public.orders',       a:8,  f:1},
+    {e:'products',     t:'public.products',     a:15, f:2},
+    {e:'suppliers',    t:'public.suppliers',    a:9,  f:0},
+    {e:'categories',   t:'public.categories',   a:6,  f:1},
+    {e:'order_details',t:'public.order_details',a:5,  f:1},
+  ];
+
+  const connections = [
+    {name:'northwind_db', host:'localhost', schema:'public', active:true },
+    {name:'crm_prod',     host:'10.0.0.5', schema:'crm',    active:false},
+    {name:'inventory_v2', host:'10.0.0.8', schema:'inv',    active:false},
+  ];
+
+  const isNew = modal === 'new';
+  const conn  = (!isNew && modal) ? modal : null;
+
+  return (
+    <Col gap={0} style={{ width:1150, height:700, background:'#fff', overflow:'hidden', fontFamily:W.font, position:'relative' }}>
+      <WAppBar title="Metadata Framework Tool" right={
+        <Row gap={6}><WBtn label="Ayuda" sm /><WBtn label="⚙" sm /></Row>
+      }/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+
+        {/* ── Área de trabajo ── */}
+        <Col gap={0} style={{ flex:1, overflow:'hidden' }}>
+          <Row style={{ padding:'10px 16px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <Row gap={10} align='center'>
+              <div style={{ width:9, height:9, borderRadius:'50%', background:'#22c55e', flexShrink:0 }}/>
+              <WText s={15} w={700}>northwind_db</WText>
+              <WTag label="public"/>
+              <WText s={12} c='#aaa'>localhost:5432</WText>
+            </Row>
+            <Row gap={8}>
+              <WInput ph="Buscar entidad…" w={190}/>
+              <WBtn label="↺  Re-ingestar"/>
+            </Row>
+          </Row>
+          <div style={{ flex:1, overflow:'hidden' }}>
+            <WTableRow header cells={[
+              {v:'Entidad',flex:2},{v:'Tabla física',flex:2.2},
+              {v:'Attrs',flex:0.6},{v:'Forms',flex:0.6},{v:'Acciones',flex:1.9},
+            ]}/>
+            {tables.map(({e,t,a,f},i) => (
+              <WTableRow key={i} alt={i%2===1} cells={[
+                {v:<WText s={13} w={700}>{e}</WText>,flex:2},
+                {v:<WText s={11} c='#888' style={{fontFamily:'monospace'}}>{t}</WText>,flex:2.2},
+                {v:a,flex:0.6},
+                {v:f===0?<WText s={12} c='#ccc'>—</WText>:f,flex:0.6},
+                {v:'',flex:1.9},
+              ]} actions={<Row gap={4}>
+                <WBtn label="✦  Diseñar" sm/>
+                {f>0 && <WBtn label="▶  Ejecutar" primary sm/>}
+              </Row>}/>
+            ))}
+          </div>
+        </Col>
+
+        {/* ── Panel derecho: Conexiones (colapsable) ── */}
+        {connOpen ? (
+          <Col gap={0} style={{ width:245, borderLeft:W.border, background:'#fafafa', flexShrink:0 }}>
+            <Row style={{ padding:'6px 10px', background:'#e0e0e0', borderBottom:W.border }} justify='space-between' align='center'>
+              <WText s={13} w={700}>Conexiones</WText>
+              <div onClick={()=>setConnOpen(false)} style={{ padding:'2px 8px', border:W.border, background:'#fff', fontFamily:W.font, fontSize:12, cursor:'pointer', userSelect:'none' }}>◀</div>
+            </Row>
+            <Col gap={6} style={{ flex:1, padding:10 }}>
+              {connections.map((c,i) => (
+                <div key={i} onClick={()=>setModal(c)}
+                  style={{ border: c.active?'2px solid #1c1c1c':W.border, background: c.active?'#dbeafe':'#fff', padding:'8px 10px', cursor:'pointer' }}>
+                  <Row justify='space-between' align='center'>
+                    <WText s={13} w={700}>{c.name}</WText>
+                    <div style={{ width:8, height:8, borderRadius:'50%', background: c.active?'#22c55e':'#d0d0d0' }}/>
+                  </Row>
+                  <WText s={11} c='#888'>{c.host} · {c.schema}</WText>
+                  {c.active && <WTag label="activa" bg='#dbeafe' c='#1e40af'/>}
+                </div>
+              ))}
+              <div onClick={()=>setModal('new')}
+                style={{ border:W.borderDash, padding:'8px 10px', display:'flex', alignItems:'center', gap:8, cursor:'pointer', background:'#fff', marginTop:4 }}>
+                <WText s={20} c='#bbb'>⊕</WText>
+                <WText s={13} c='#aaa'>Nueva conexión</WText>
+              </div>
+            </Col>
+          </Col>
+        ) : (
+          <div onClick={()=>setConnOpen(true)}
+            style={{ width:26, borderLeft:W.border, background:'#e0e0e0', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0, userSelect:'none' }}>
+            <WText s={11} w={700} style={{ writingMode:'vertical-lr', transform:'rotate(180deg)', letterSpacing:0.5 }}>▶  Conexiones (3)</WText>
+          </div>
+        )}
+      </Row>
+
+      {/* ── Modal de conexión (nueva o editar) ── */}
+      {modal && (
+        <div style={{ position:'absolute', inset:0, background:'rgba(0,0,0,0.38)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:20 }}>
+          <Col gap={0} style={{ width:430, border:'2px solid #1c1c1c', background:'#fff', boxShadow:'5px 5px 0 #bbb' }}>
+            <Row style={{ padding:'10px 16px', background:'#e0e0e0', borderBottom:'2px solid #1c1c1c' }} justify='space-between' align='center'>
+              <WText s={15} w={700}>{isNew ? 'Nueva Conexión' : `${conn.name} — Detalles`}</WText>
+              <div onClick={()=>setModal(null)} style={{ fontFamily:W.font, fontSize:16, cursor:'pointer', color:'#555', userSelect:'none' }}>✕</div>
+            </Row>
+            <Col gap={10} style={{ padding:20 }}>
+              <WInput label="Nombre del proyecto" val={isNew?'':conn.name} ph="Ej: mi_base_datos" req w={385}/>
+              <Row gap={8}>
+                <WInput label="Host" val={isNew?'':conn.host} ph="localhost" req w={230}/>
+                <WInput label="Puerto" val={isNew?'':'5432'} ph="5432" w={135}/>
+              </Row>
+              <Row gap={8}>
+                <WInput label="Base de datos" val={isNew?'':'northwind'} ph="nombre_bd" req w={185}/>
+                <WInput label="Schema" val={isNew?'':conn.schema} ph="public" w={180}/>
+              </Row>
+              <Row gap={8}>
+                <WInput label="Usuario" val={isNew?'':'app_user'} ph="usuario" req w={185}/>
+                <WInput label="Contraseña" val={isNew?'':'••••••••'} ph="contraseña" w={180}/>
+              </Row>
+              <Row gap={8} align='center'>
+                <WBtn label="Probar conexión"/>
+                {!isNew && <WBadge ok label="Conectado"/>}
+              </Row>
+              <WDivider/>
+              <Row gap={8} justify='flex-end'>
+                <WBtn label="Cancelar" onClick={()=>setModal(null)}/>
+                {!isNew && <WBtn label="Eliminar" danger/>}
+                <WBtn label={isNew?'Crear':'Guardar cambios'} primary/>
+              </Row>
+            </Col>
+          </Col>
+        </div>
+      )}
+    </Col>
+  );
+}
+
+/* FORM DESIGNER — Revisado v2 (Tree atributos izq | Canvas | Propiedades der) */
+function DesignerRevised() {
+  const [propsOpen, setPropsOpen] = React.useState(true);
+  const [attrOpen,  setAttrOpen]  = React.useState(true);
+
+  const attrs = [
+    {name:'id',         type:'uuid',     flag:'PK', inCanvas:false},
+    {name:'full_name',  type:'string',   flag:'',   inCanvas:true },
+    {name:'email',      type:'string',   flag:'',   inCanvas:true },
+    {name:'phone',      type:'string',   flag:'',   inCanvas:false},
+    {name:'country_id', type:'uuid',     flag:'FK', inCanvas:true },
+    {name:'created_at', type:'datetime', flag:'',   inCanvas:false},
+    {name:'is_active',  type:'boolean',  flag:'',   inCanvas:false},
+  ];
+
+  return (
+    <Col gap={0} style={{ width:1280, height:780, background:'#fff', overflow:'hidden', fontFamily:W.font }}>
+      <WAppBar title="Form Designer — customers / CRUD Form" right={
+        <Row gap={6}>
+          <WBtn label="← Inicio" sm />
+          <WBtn label="Vista Previa" sm />
+          <WBtn label="Guardar" primary sm />
+        </Row>
+      }/>
+      <Row style={{ padding:'7px 16px', background:'#fafafa', borderBottom:W.border, flexShrink:0 }} gap={10} align='center'>
+        <WText s={13} c='#888'>Tipo:</WText>
+        <Row gap={0}>
+          {['CRUD Form','List / Search'].map((t,i)=>(
+            <div key={t} style={{ padding:'4px 14px', border:W.border, background:i===0?'#1c1c1c':'#fff', color:i===0?'#fff':'#888', fontFamily:W.font, fontSize:13, cursor:'default' }}>{t}</div>
+          ))}
+        </Row>
+        <div style={{ flex:1 }}/>
+        <WNote text="Click en atributo para agregar al canvas · arrastra para reordenar" style={{ padding:'3px 8px', fontSize:11 }}/>
+      </Row>
+
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+
+        {/* ── IZQUIERDA: Tree atributos (colapsable) ── */}
+        {attrOpen ? (
+          <Col gap={0} style={{ width:248, borderRight:W.border, background:'#fafafa', flexShrink:0 }}>
+            <Row style={{ padding:'5px 10px', background:'#e0e0e0', borderBottom:W.border }} justify='space-between' align='center'>
+              <WText s={13} w={700}>Atributos</WText>
+              <div onClick={()=>setAttrOpen(false)} style={{ padding:'2px 8px', border:W.border, background:'#fff', fontFamily:W.font, fontSize:12, cursor:'pointer', userSelect:'none' }}>◀</div>
+            </Row>
+            <div style={{ flex:1, overflowY:'auto' }}>
+              <Row gap={6} style={{ padding:'7px 12px', background:'#ebebeb', borderBottom:W.border }} align='center'>
+                <WText s={13}>▼</WText>
+                <WText s={13} w={700}>customers</WText>
+                <WTag label="entity"/>
+              </Row>
+              {attrs.map((attr,i) => {
+                const isLast = i === attrs.length-1;
+                return (
+                  <div key={i} style={{
+                    padding:'7px 12px 7px 22px', borderBottom:'1px solid #efefef',
+                    background: attr.inCanvas?'#f0f4ff':'#fff',
+                    cursor: attr.inCanvas?'default':'pointer',
+                    opacity: attr.inCanvas?0.52:1,
+                    display:'flex', alignItems:'center', gap:7,
+                  }}>
+                    <WText s={11} c='#d0d0d0' style={{flexShrink:0}}>{isLast?'└─':'├─'}</WText>
+                    <div style={{ width:13, height:13, border:W.border, background:attr.inCanvas?'#1c1c1c':'#fff', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                      {attr.inCanvas && <WText s={9} c='#fff'>✓</WText>}
+                    </div>
+                    <WText s={12} w={attr.inCanvas?400:600} style={{flex:1}}>{attr.name}</WText>
+                    <WText s={10} c='#c0c0c0'>{attr.type}</WText>
+                    {attr.flag && <WTag label={attr.flag} bg={attr.flag==='PK'?'#fef9c3':'#e0f2fe'}/>}
+                  </div>
+                );
+              })}
+              <Col gap={0} style={{ padding:'10px 12px' }}>
+                <WNote text="✓ = en canvas · Click para agregar · Arrastra para reordenar" style={{ fontSize:10 }}/>
+              </Col>
+            </div>
+          </Col>
+        ) : (
+          <div onClick={()=>setAttrOpen(true)}
+            style={{ width:26, borderRight:W.border, background:'#e0e0e0', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0, userSelect:'none' }}>
+            <WText s={11} w={700} style={{ writingMode:'vertical-lr', transform:'rotate(180deg)' }}>▶  Atributos</WText>
+          </div>
+        )}
+
+        {/* ── CENTRO: Canvas ── */}
+        <Col gap={0} style={{ flex:1, background:'#fff', overflow:'hidden' }}>
+          <Row style={{ padding:'6px 14px', background:'#fafafa', borderBottom:W.border }} justify='space-between' align='center'>
+            <WText s={12} c='#888'>Canvas — reordena arrastrando los campos</WText>
+            <WTag label={attrs.filter(a=>a.inCanvas).length + " campos"}/>
+          </Row>
+          <Col gap={12} style={{ flex:1, padding:22, overflowY:'auto' }}>
+            <WFieldCard label="Nombre Completo" type="TextInput" active />
+            <WFieldCard label="Email" type="TextInput" />
+            <WFieldCard label="País" type="Select  ·  FK → countries" />
+            <WDragZone h={64} label="― ―  click o arrastra más atributos aquí  ― ―"/>
+          </Col>
+        </Col>
+
+        {/* ── DERECHA: Propiedades (colapsable) ── */}
+        {propsOpen ? (
+          <Col gap={0} style={{ width:228, borderLeft:W.border, background:'#fafafa', flexShrink:0 }}>
+            <Row style={{ padding:'5px 10px', background:'#e0e0e0', borderBottom:W.border }} justify='space-between' align='center'>
+              <div onClick={()=>setPropsOpen(false)} style={{ padding:'2px 8px', border:W.border, background:'#fff', fontFamily:W.font, fontSize:12, cursor:'pointer', userSelect:'none' }}>▶</div>
+              <WText s={13} w={700}>Propiedades</WText>
+            </Row>
+            <Col gap={8} style={{ padding:12 }}>
+              <WText s={11} c='#aaa'>Campo seleccionado:</WText>
+              <WTag label="full_name · TextInput" bg='#dbeafe' c='#1e40af'/>
+              <WInput label="Etiqueta visible" val="Nombre Completo" w={200}/>
+              <WInput label="Placeholder" val="Ej: Ana García" w={200}/>
+              <WCheckbox label="Obligatorio *" checked={true}/>
+              <WInput label="Texto de ayuda" ph="Hint para el usuario…" w={200}/>
+              <WDivider label="validaciones"/>
+              <Row gap={6} align='center'>
+                <WText s={12} c='#555' style={{width:72}}>maxLength</WText>
+                <WInput val="100" w={80}/>
+              </Row>
+              <Row gap={6} align='center'>
+                <WText s={12} c='#555' style={{width:72}}>minLength</WText>
+                <WInput val="2" w={80}/>
+              </Row>
+              <WDivider/>
+              <WBtn label="✕  Quitar del lienzo" danger sm />
+            </Col>
+          </Col>
+        ) : (
+          <div onClick={()=>setPropsOpen(true)}
+            style={{ width:26, borderLeft:W.border, background:'#e0e0e0', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0, userSelect:'none' }}>
+            <WText s={11} w={700} style={{ writingMode:'vertical-lr' }}>◀  Propiedades</WText>
+          </div>
+        )}
+
+      </Row>
+    </Col>
+  );
+}
+
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function App() {
+  return (
+    <DesignCanvas title="Metadata Framework Tool — Wireframes">
+
+      <DCSection id="s0" title="✦ Diseño Revisado — MVP">
+        <DCArtboard id="r1" label="Home — Área de trabajo + Panel conexiones (colapsable)" width={1150} height={700}><HomeRevised/></DCArtboard>
+        <DCArtboard id="r2" label="Form Designer — Propiedades | Canvas | Tree atributos (paneles colapsables)" width={1280} height={780}><DesignerRevised/></DCArtboard>
+      </DCSection>
+
+      <DCSection id="s1" title="Shell / Navegación (exploraciones anteriores)">
+        <DCArtboard id="a1" label="A · Sidebar clásico" width={1100} height={680}><ShellSidebar/></DCArtboard>
+        <DCArtboard id="a2" label="B · Top Nav + Context Tabs" width={1100} height={680}><ShellTopNav/></DCArtboard>
+        <DCArtboard id="a3" label="C · Hub Wizard (pantalla de inicio)" width={1100} height={680}><ShellHub/></DCArtboard>
+      </DCSection>
+
+      <DCSection id="s2" title="Schema Ingestion">
+        <DCArtboard id="a4" label="A · Wizard de pasos (paso 2: preview tablas)" width={1200} height={720}><IngestWizard/></DCArtboard>
+        <DCArtboard id="a5" label="B · All-in-one: Conexión + Tablas + Log" width={1200} height={720}><IngestAllInOne/></DCArtboard>
+      </DCSection>
+
+      <DCSection id="s3" title="Form Designer">
+        <DCArtboard id="a6" label="A · 3 paneles: Paleta | Canvas | Propiedades" width={1200} height={750}><DesignerThreePanel/></DCArtboard>
+        <DCArtboard id="a7" label="B · Canvas expandido + panel flotante" width={1200} height={750}><DesignerExpanded/></DCArtboard>
+      </DCSection>
+
+      <DCSection id="s4" title="Form Runtime — Listado">
+        <DCArtboard id="a8" label="A · Filtros en barra superior + tabla paginada" width={1150} height={700}><RuntimeListBar/></DCArtboard>
+        <DCArtboard id="a9" label="B · Sidebar de filtros + tabla" width={1150} height={700}><RuntimeListSidebar/></DCArtboard>
+      </DCSection>
+
+      <DCSection id="s5" title="Form Runtime — CRUD">
+        <DCArtboard id="a10" label="A · Editar registro (form + metadata sidebar)" width={1150} height={700}><RuntimeCrudSingle/></DCArtboard>
+        <DCArtboard id="a11" label="B · Confirmación de Delete (modal overlay)" width={1150} height={700}><RuntimeCrudDelete/></DCArtboard>
+      </DCSection>
+
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

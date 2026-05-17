@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metadata Framework Tool — Hi-Fi Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="mft-ui.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #080809; font-family: 'IBM Plex Sans', sans-serif; }
+#root { width: 100vw; height: 100vh; }
+
+/* ─── Dark theme (default) ─────────────────────────────────────────────── */
+:root {
+  --bg-1: #0b0b0d;
+  --bg-2: #131316;
+  --bg-3: #1a1a1f;
+  --bg-4: #22222a;
+  --border: #2a2a35;
+  --border-strong: #3c3c4a;
+  --t1: #e0e0ec;
+  --t2: #8a8a9e;
+  --t3: #50505e;
+  --accent: #4f8ef7;
+  --accent-hover: #6aa0ff;
+  --accent-dim: rgba(79,142,247,0.13);
+  --success: #3dd68c;
+  --success-dim: rgba(61,214,140,0.13);
+  --warn: #f5a623;
+  --warn-dim: rgba(245,166,35,0.13);
+  --err: #f06969;
+  --err-dim: rgba(240,105,105,0.13);
+  --err-border: rgba(240,105,105,0.3);
+}
+
+/* ─── Light theme ──────────────────────────────────────────────────────── */
+.theme-light {
+  --bg-1: #f0f0f3;
+  --bg-2: #fafafa;
+  --bg-3: #f5f5f8;
+  --bg-4: #ebebf0;
+  --border: #e0e0e8;
+  --border-strong: #c8c8d8;
+  --t1: #18181e;
+  --t2: #5a5a70;
+  --t3: #9898a8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-dim: rgba(37,99,235,0.1);
+  --success: #16a34a;
+  --success-dim: rgba(22,163,74,0.1);
+  --warn: #d97706;
+  --warn-dim: rgba(217,119,6,0.1);
+  --err: #dc2626;
+  --err-dim: rgba(220,38,38,0.1);
+  --err-border: rgba(220,38,38,0.3);
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { DesignCanvas, DCSection, DCArtboard } = window;
+const { TweaksPanel, useTweaks, TweakSection, TweakColor, TweakRadio } = window;
+const {
+  FONT, MONO, CONNECTIONS,
+  Row, Col, Sp, T, Ico,
+  Btn, Inp, Sel, Chk, Badge, Tag,
+  TRow, FieldCard, TreeItem, DragZone, LogLine,
+  MFTModal, Divider, MFTSidebar, Breadcrumb, StatusBar,
+} = window;
+
+// ─── Tweak defaults ──────────────────────────────────────────────────────────
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "light",
+  "accent": "green"
+}/*EDITMODE-END*/;
+
+// Accent palettes
+const ACCENTS = {
+  blue:   { main:'#4f8ef7', hover:'#6aa0ff', dim:'rgba(79,142,247,0.13)' },
+  purple: { main:'#a78bfa', hover:'#c0a8ff', dim:'rgba(167,139,250,0.13)' },
+  green:  { main:'#34d399', hover:'#5de8b0', dim:'rgba(52,211,153,0.13)' },
+  amber:  { main:'#f59e0b', hover:'#fbbf24', dim:'rgba(245,158,11,0.13)' },
+};
+
+function applyTheme(theme, accent) {
+  const root = document.documentElement;
+  const body = document.body;
+  if (theme === 'light') body.classList.add('theme-light');
+  else body.classList.remove('theme-light');
+  const a = ACCENTS[accent] || ACCENTS.blue;
+  root.style.setProperty('--accent', a.main);
+  root.style.setProperty('--accent-hover', a.hover);
+  root.style.setProperty('--accent-dim', a.dim);
+}
+
+// ─── Shared shell wrapper ────────────────────────────────────────────────────
+function Shell({ active, modal, children }) {
+  return (
+    <div style={{ width:1280, height:800, background:'var(--bg-1)', display:'flex', overflow:'hidden', fontFamily:FONT, position:'relative' }}>
+      <MFTSidebar
+        active={active}
+        connections={CONNECTIONS}
+        onConn={()=>{}}
+        onAddConn={()=>{}}
+      />
+      <Col gap={0} style={{ flex:1, overflow:'hidden' }}>
+        {children}
+      </Col>
+      {modal}
+    </div>
+  );
+}
+
+// ─── SCREEN 1: Home ──────────────────────────────────────────────────────────
+function HomeScreen() {
+  const [modal, setModal] = React.useState(null);
+
+  const entities = [
+    {name:'customers',    table:'public.customers',    attrs:11, forms:2},
+    {name:'orders',       table:'public.orders',       attrs:8,  forms:1},
+    {name:'products',     table:'public.products',     attrs:15, forms:2},
+    {name:'suppliers',    table:'public.suppliers',    attrs:9,  forms:0},
+    {name:'categories',   table:'public.categories',   attrs:6,  forms:1},
+    {name:'order_details',table:'public.order_details',attrs:5,  forms:1},
+  ];
+
+  const ConnModal = () => (
+    <MFTModal title={modal==='new'?'Nueva Conexión':`${modal?.name} — Detalles`} onClose={()=>setModal(null)} w={480}>
+      <Col gap={14}>
+        <Inp label="Nombre del proyecto" val={modal==='new'?'':modal?.name} ph="Ej: mi_base" req w={436}/>
+        <Row gap={12}>
+          <Inp label="Host" val={modal==='new'?'':modal?.host} ph="localhost" req w={270}/>
+          <Inp label="Puerto" val={modal==='new'?'':'5432'} ph="5432" w={148}/>
+        </Row>
+        <Row gap={12}>
+          <Inp label="Base de datos" val={modal==='new'?'':'northwind'} ph="bd_nombre" req w={210}/>
+          <Inp label="Schema" val={modal==='new'?'':modal?.schema} ph="public" w={210}/>
+        </Row>
+        <Row gap={12}>
+          <Inp label="Usuario" val={modal==='new'?'':'app_user'} ph="usuario" req w={210}/>
+          <Inp label="Contraseña" val={modal==='new'?'':'x'} type="password" ph="contraseña" w={210}/>
+        </Row>
+        <Row gap={8} align='center'>
+          <Btn label="Probar conexión" variant="ghost"/>
+          {modal!=='new' && <Badge label="✓ Conectado" v="success"/>}
+        </Row>
+        <Divider/>
+        <Row gap={8} justify='flex-end'>
+          <Btn label="Cancelar" variant="ghost" onClick={()=>setModal(null)}/>
+          {modal!=='new' && <Btn label="Eliminar" variant="danger" ico="trash"/>}
+          <Btn label={modal==='new'?'Crear conexión':'Guardar cambios'} variant="primary"/>
+        </Row>
+      </Col>
+    </MFTModal>
+  );
+
+  return (
+    <Shell active="home" modal={modal && <ConnModal/>}>
+      {/* Top bar */}
+      <Row style={{ padding:'12px 20px', borderBottom:'1px solid var(--border)', flexShrink:0 }} justify='space-between' align='center'>
+        <Row gap={10}>
+          <div style={{ width:8, height:8, borderRadius:'50%', background:'var(--success)', flexShrink:0 }}/>
+          <T s={16} w={600}>northwind_db</T>
+          <Tag label="public"/>
+          <T s={12} c='var(--t3)' mono>localhost:5432</T>
+        </Row>
+        <Row gap={8}>
+          <Row gap={6} style={{ border:'1px solid var(--border)', borderRadius:4, background:'var(--bg-3)', padding:'5px 10px', cursor:'default' }}>
+            <Ico n="search" size={13} c="var(--t3)"/>
+            <T s={12} c='var(--t3)'>Buscar entidad…</T>
+          </Row>
+          <Btn label="Re-ingestar" variant="ghost" ico="db"/>
+          <Btn label="+ Nueva conexión" variant="subtle" onClick={()=>setModal('new')}/>
+        </Row>
+      </Row>
+
+      {/* Table */}
+      <div style={{ flex:1, overflow:'hidden' }}>
+        <TRow header cells={[{v:'Entidad',flex:2},{v:'Tabla física',flex:2.5,mono:true},{v:'Attrs',flex:.6},{v:'Forms',flex:.6},{v:'',flex:1.8}]}/>
+        {entities.map((e,i) => (
+          <TRow key={i} alt={i%2===1} cells={[
+            {v:<T s={13} w={500}>{e.name}</T>, flex:2},
+            {v:<T s={12} c='var(--t3)' mono>{e.table}</T>, flex:2.5},
+            {v:<T s={13}>{e.attrs}</T>, flex:.6},
+            {v:e.forms>0?<Badge label={String(e.forms)} v="neutral"/>:<T s={13} c='var(--t3)'>—</T>, flex:.6},
+            {v:'', flex:1.8}
+          ]} actions={
+            <Row gap={6}>
+              <Btn label="Diseñar" variant="ghost" size="sm" ico="edit"/>
+              {e.forms>0 && <Btn label="Ejecutar" variant="primary" size="sm" ico="play"/>}
+            </Row>
+          }/>
+        ))}
+      </div>
+
+      <StatusBar
+        left="6 entidades · 54 atributos · 4 relaciones FK · última ingesta hace 2 días"
+        right={<Badge label="✓ Sincronizado" v="success"/>}
+      />
+
+      {/* Connection panel right (collapsible, shown open) */}
+      <div style={{ position:'absolute', top:57, right:0, bottom:26, width:230, background:'var(--bg-2)', borderLeft:'1px solid var(--border)', display:'flex', flexDirection:'column' }}>
+        <Row style={{ padding:'8px 12px', borderBottom:'1px solid var(--border)' }} justify='space-between' align='center'>
+          <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Conexiones</T>
+          <Ico n="chevR" size={14} c="var(--t3)" style={{ cursor:'pointer' }}/>
+        </Row>
+        <Col gap={6} style={{ flex:1, padding:10, overflowY:'auto' }}>
+          {CONNECTIONS.map((c,i) => (
+            <div key={i} onClick={()=>setModal(c)} style={{ border:`1px solid ${c.active?'var(--accent)':'var(--border)'}`, borderRadius:6, background:c.active?'var(--accent-dim)':'var(--bg-3)', padding:'8px 12px', cursor:'pointer' }}>
+              <Row justify='space-between' align='center'>
+                <T s={13} w={c.active?600:400}>{c.name}</T>
+                <div style={{ width:7, height:7, borderRadius:'50%', background:c.active?'var(--success)':'var(--t3)' }}/>
+              </Row>
+              <T s={11} c='var(--t3)' mono>{c.host} · {c.schema}</T>
+            </div>
+          ))}
+          <div onClick={()=>setModal('new')} style={{ border:'1px dashed var(--border-strong)', borderRadius:6, padding:'8px 12px', display:'flex', alignItems:'center', gap:8, cursor:'pointer' }}>
+            <Ico n="plus" size={14} c="var(--t3)"/>
+            <T s={13} c='var(--t3)'>Nueva conexión</T>
+          </div>
+        </Col>
+      </div>
+    </Shell>
+  );
+}
+
+// ─── SCREEN 2: Form Designer ─────────────────────────────────────────────────
+function DesignerScreen() {
+  const [attrOpen,  setAttrOpen]  = React.useState(true);
+  const [propsOpen, setPropsOpen] = React.useState(true);
+
+  const attrs = [
+    {name:'id',         type:'uuid',     flag:'PK', inCanvas:false},
+    {name:'full_name',  type:'string',   flag:'',   inCanvas:true },
+    {name:'email',      type:'string',   flag:'',   inCanvas:true },
+    {name:'phone',      type:'string',   flag:'',   inCanvas:false},
+    {name:'country_id', type:'uuid',     flag:'FK', inCanvas:true },
+    {name:'created_at', type:'datetime', flag:'',   inCanvas:false},
+    {name:'is_active',  type:'boolean',  flag:'',   inCanvas:false},
+  ];
+
+  return (
+    <Shell active="designer">
+      <Breadcrumb items={['northwind_db','Form Designer','customers','CRUD Form']}/>
+
+      {/* Toolbar */}
+      <Row style={{ padding:'8px 16px', borderBottom:'1px solid var(--border)', flexShrink:0 }} gap={10} align='center'>
+        <Btn label="← Inicio" variant="ghost" size="sm" ico="back"/>
+        <div style={{ width:1, height:18, background:'var(--border)' }}/>
+        <Sel val="customers" w={170}/>
+        <Row gap={0}>
+          {['CRUD Form','List / Search'].map((t,i)=>(
+            <div key={t} style={{ padding:'5px 14px', border:'1px solid var(--border)', background:i===0?'var(--accent)':'transparent', color:i===0?'#fff':'var(--t2)', fontFamily:FONT, fontSize:13, fontWeight:500, cursor:'pointer', borderRadius:i===0?'4px 0 0 4px':'0 4px 4px 0' }}>{t}</div>
+          ))}
+        </Row>
+        <div style={{ flex:1 }}/>
+        <Btn label="Vista Previa" variant="ghost" size="sm"/>
+        <Btn label="Guardar" variant="primary" size="sm"/>
+      </Row>
+
+      {/* 3-panel body */}
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+
+        {/* LEFT: Attribute tree */}
+        {attrOpen ? (
+          <Col gap={0} style={{ width:240, borderRight:'1px solid var(--border)', background:'var(--bg-2)', flexShrink:0 }}>
+            <Row style={{ padding:'6px 12px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)' }} justify='space-between' align='center'>
+              <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Atributos</T>
+              <Ico n="chevL" size={14} c="var(--t3)" style={{ cursor:'pointer' }} onClick={()=>setAttrOpen(false)}/>
+            </Row>
+            <div style={{ flex:1, overflowY:'auto' }}>
+              <Row gap={6} style={{ padding:'8px 14px', background:'var(--bg-3)', borderBottom:'1px solid var(--border)' }} align='center'>
+                <Ico n="chevD" size={13} c="var(--t3)"/>
+                <T s={13} w={600}>customers</T>
+                <Tag label="entity"/>
+              </Row>
+              {attrs.map((a,i) => (
+                <TreeItem key={i} name={a.name} type={a.type} flag={a.flag} inCanvas={a.inCanvas} isLast={i===attrs.length-1}/>
+              ))}
+              <div style={{ padding:'12px 14px' }}>
+                <T s={11} c='var(--t3)' style={{ fontStyle:'italic' }}>Click para agregar al canvas</T>
+              </div>
+            </div>
+          </Col>
+        ) : (
+          <div onClick={()=>setAttrOpen(true)} style={{ width:26, borderRight:'1px solid var(--border)', background:'var(--bg-2)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0 }}>
+            <T s={11} c='var(--t3)' style={{ writingMode:'vertical-lr', transform:'rotate(180deg)', letterSpacing:.5 }}>▶  Atributos</T>
+          </div>
+        )}
+
+        {/* CENTER: Canvas */}
+        <Col gap={0} style={{ flex:1, background:'var(--bg-1)', overflow:'hidden' }}>
+          <Row style={{ padding:'6px 16px', borderBottom:'1px solid var(--border)', background:'var(--bg-2)' }} justify='space-between' align='center'>
+            <T s={12} c='var(--t3)'>Lienzo — reordena arrastrando</T>
+            <Badge label={`${attrs.filter(a=>a.inCanvas).length} campos`} v="neutral"/>
+          </Row>
+          <Col gap={12} style={{ flex:1, padding:20, overflowY:'auto' }}>
+            <FieldCard label="Nombre Completo" type="TextInput"  req active/>
+            <FieldCard label="Email"           type="TextInput"  req/>
+            <FieldCard label="País"            type="Select · FK → countries" req/>
+            <DragZone label="Click en un atributo o arrastra aquí para agregar"/>
+          </Col>
+        </Col>
+
+        {/* RIGHT: Floating properties panel */}
+        {propsOpen && (
+          <div style={{ position:'absolute', bottom:32, right:16, width:256, border:'1px solid var(--border-strong)', borderRadius:8, background:'var(--bg-2)', boxShadow:'0 16px 48px rgba(0,0,0,0.4)', zIndex:10 }}>
+            <Row style={{ padding:'10px 14px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)', borderRadius:'8px 8px 0 0' }} justify='space-between' align='center'>
+              <T s={12} w={600}>Propiedades</T>
+              <Ico n="x" size={14} c="var(--t3)" style={{ cursor:'pointer' }} onClick={()=>setPropsOpen(false)}/>
+            </Row>
+            <Col gap={12} style={{ padding:14 }}>
+              <Row gap={6} align='center'>
+                <Tag label="full_name" accent/>
+                <Tag label="TextInput"/>
+              </Row>
+              <Inp label="Etiqueta" val="Nombre Completo" w={228}/>
+              <Inp label="Placeholder" val="Ej: Ana García" w={228}/>
+              <Chk label="Obligatorio *" checked={true}/>
+              <Inp label="Texto de ayuda" ph="Hint para el usuario…" w={228}/>
+              <Divider label="validaciones"/>
+              <Row gap={10}>
+                <Inp label="Min. longitud" val="2" w={100}/>
+                <Inp label="Máx. longitud" val="100" w={100}/>
+              </Row>
+              <Btn label="Quitar del lienzo" variant="danger" size="sm" ico="trash" style={{ width:'100%', justifyContent:'center' }}/>
+            </Col>
+          </div>
+        )}
+      </Row>
+    </Shell>
+  );
+}
+
+// ─── SCREEN 3: Runtime — List/Search ─────────────────────────────────────────
+function RuntimeListScreen() {
+  const rows = [
+    ['Ana García',   'ana.garcia@email.com',   'México',    '12/03/2024', true ],
+    ['John Smith',   'john.smith@email.com',   'USA',       '05/01/2024', true ],
+    ['Marie Dupont', 'marie.dupont@email.com', 'Francia',   '20/11/2023', false],
+    ['Carlos Ruiz',  'carlos.ruiz@email.com',  'Argentina', '08/06/2024', true ],
+    ['Yuki Tanaka',  'yuki.t@email.com',       'Japón',     '14/02/2024', true ],
+    ['Lisa Müller',  'lisa.m@email.com',       'Alemania',  '30/09/2023', true ],
+    ['Pedro Costa',  'pedro.c@email.com',      'Brasil',    '22/04/2024', false],
+    ['Sarah Lee',    'sarah.lee@email.com',    'USA',       '11/07/2024', true ],
+  ];
+  return (
+    <Shell active="runtime">
+      <Breadcrumb items={['northwind_db','Runtime','customers','Listado']}/>
+
+      {/* Header + filter bar */}
+      <Row style={{ padding:'10px 20px', borderBottom:'1px solid var(--border)', flexShrink:0 }} justify='space-between' align='flex-end' gap={10}>
+        <Row gap={8} align='flex-end'>
+          <Sel label="Campo" val="full_name" w={150}/>
+          <Sel label="Condición" val="contiene" w={120}/>
+          <Inp label="Valor" ph="Buscar…" w={200}/>
+          <Btn label="Buscar" variant="primary" ico="search" style={{ alignSelf:'flex-end' }}/>
+          <Btn label="Limpiar" variant="ghost" style={{ alignSelf:'flex-end' }}/>
+        </Row>
+        <Btn label="+ Nuevo Registro" variant="primary" style={{ alignSelf:'flex-end' }}/>
+      </Row>
+
+      {/* Table */}
+      <div style={{ flex:1, overflow:'hidden' }}>
+        <TRow header cells={[{v:'Nombre Completo',flex:2},{v:'Email',flex:2.2},{v:'País'},{v:'Alta',flex:1.3},{v:'Activo',flex:.7},{v:'',flex:.9}]}/>
+        {rows.map(([n,e,p,d,a],i) => (
+          <TRow key={i} alt={i%2===1} cells={[
+            {v:<T s={13} w={500}>{n}</T>,flex:2},
+            {v:<T s={12} c='var(--t2)' mono>{e}</T>,flex:2.2},
+            {v:<T s={13}>{p}</T>},
+            {v:<T s={12} c='var(--t3)'>{d}</T>,flex:1.3},
+            {v:<Badge label={a?'Sí':'No'} v={a?'success':'neutral'}/>,flex:.7},
+            {v:'',flex:.9}
+          ]} actions={<Row gap={4}><Btn ico="edit" variant="ghost" size="sm"/><Btn ico="trash" variant="danger" size="sm"/></Row>}/>
+        ))}
+      </div>
+
+      {/* Pagination */}
+      <Row style={{ padding:'8px 20px', borderTop:'1px solid var(--border)', flexShrink:0 }} justify='space-between' align='center'>
+        <T s={12} c='var(--t3)'>Mostrando 1–25 de 347 registros</T>
+        <Row gap={4}>
+          <Btn label="← Anterior" variant="ghost" size="sm"/>
+          {[1,2,3,'…',14].map((p,i) => (
+            <div key={i} style={{ padding:'3px 10px', border:'1px solid var(--border)', borderRadius:4, background:p===1?'var(--accent)':'transparent', color:p===1?'#fff':'var(--t2)', fontFamily:FONT, fontSize:12, cursor:'pointer' }}>{p}</div>
+          ))}
+          <Btn label="Siguiente →" variant="ghost" size="sm"/>
+        </Row>
+      </Row>
+    </Shell>
+  );
+}
+
+// ─── SCREEN 4: Runtime — CRUD Edit ───────────────────────────────────────────
+function RuntimeCRUDScreen() {
+  return (
+    <Shell active="runtime">
+      <Breadcrumb items={['northwind_db','Runtime','customers','Editar #1042']}/>
+
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+        {/* Form */}
+        <Col gap={0} style={{ flex:1, overflow:'hidden' }}>
+          <Row style={{ padding:'12px 20px', borderBottom:'1px solid var(--border)' }} justify='space-between' align='center'>
+            <Row gap={10}>
+              <Btn label="← Volver al listado" variant="ghost" size="sm" ico="back"/>
+              <T s={16} w={600}>Editar — Ana García</T>
+              <Tag label="#1042" accent/>
+            </Row>
+            <Btn label="Eliminar Registro" variant="danger" ico="trash"/>
+          </Row>
+          <Col gap={18} style={{ flex:1, padding:24, overflowY:'auto' }}>
+            <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Datos del cliente</T>
+            <Row gap={16} align='flex-start'>
+              <Inp label="Nombre Completo" val="Ana García"           req w={280}/>
+              <Inp label="Email"           val="ana.garcia@email.com" req w={280}/>
+            </Row>
+            <Row gap={16} align='flex-start'>
+              <Inp label="Teléfono" val="+52 555 1234-567" w={200}/>
+              <Sel label="País"     val="México ▾" req     w={200}/>
+            </Row>
+            <Row gap={16} align='flex-start'>
+              <Inp label="Fecha de Alta" val="12/03/2024" w={180}/>
+              <Col gap={4} style={{ paddingTop:18 }}>
+                <Chk label="Cliente Activo" checked={true}/>
+              </Col>
+            </Row>
+            <Divider/>
+            <Row gap={8}>
+              <Btn label="Cancelar" variant="ghost"/>
+              <Btn label="✓ Guardar Cambios" variant="primary"/>
+            </Row>
+          </Col>
+        </Col>
+
+        {/* Right metadata */}
+        <Col gap={0} style={{ width:230, borderLeft:'1px solid var(--border)', background:'var(--bg-2)', flexShrink:0 }}>
+          <Row style={{ padding:'8px 14px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)' }}>
+            <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Metadata</T>
+          </Row>
+          <Col gap={0} style={{ padding:14, gap:10 }}>
+            {[['ID','1042'],['Creado','12/03/2024'],['Actualizado','08/07/2024']].map(([k,v],i) => (
+              <Row key={i} justify='space-between'>
+                <T s={12} c='var(--t3)'>{k}</T>
+                <T s={12} mono>{v}</T>
+              </Row>
+            ))}
+            <Divider/>
+            <T s={12} c='var(--t3)'>Tabla física:</T>
+            <Tag label="public.customers" accent/>
+            <Divider/>
+            <T s={12} c='var(--t3)'>Relaciones:</T>
+            <Row justify='space-between' align='center'>
+              <T s={12}>orders</T>
+              <Row gap={6}><Badge label="3 registros" v="neutral"/><Btn ico="play" variant="ghost" size="sm"/></Row>
+            </Row>
+          </Col>
+        </Col>
+      </Row>
+    </Shell>
+  );
+}
+
+// ─── SCREEN 5: Connection Modal ───────────────────────────────────────────────
+function ConnModalScreen() {
+  return (
+    <Shell active="home" modal={
+      <MFTModal title="northwind_db — Editar Conexión" onClose={()=>{}} w={490}>
+        <Col gap={14}>
+          <Inp label="Nombre del proyecto" val="northwind_db" req w={446}/>
+          <Row gap={12}>
+            <Inp label="Host" val="localhost" req w={270}/>
+            <Inp label="Puerto" val="5432" w={152}/>
+          </Row>
+          <Row gap={12}>
+            <Inp label="Base de datos" val="northwind" req w={212}/>
+            <Inp label="Schema" val="public" w={212}/>
+          </Row>
+          <Row gap={12}>
+            <Inp label="Usuario" val="app_user" req w={212}/>
+            <Inp label="Contraseña" val="x" type="password" ph="contraseña" w={212}/>
+          </Row>
+          <Row gap={8} align='center'>
+            <Btn label="Probar conexión" variant="subtle"/>
+            <Badge label="✓ Conectado" v="success"/>
+            <T s={11} c='var(--t3)'>PostgreSQL 15.4 · 6 schemas</T>
+          </Row>
+          <Divider/>
+          <Row gap={8} justify='space-between'>
+            <Btn label="Eliminar conexión" variant="danger" ico="trash"/>
+            <Row gap={8}>
+              <Btn label="Cancelar" variant="ghost"/>
+              <Btn label="Guardar cambios" variant="primary"/>
+            </Row>
+          </Row>
+        </Col>
+      </MFTModal>
+    }>
+      {/* Dimmed background */}
+      <div style={{ flex:1, opacity:0.3, pointerEvents:'none', filter:'blur(1px)' }}>
+        <Row style={{ padding:'12px 20px', borderBottom:'1px solid var(--border)' }} justify='space-between'>
+          <Row gap={10}>
+            <div style={{ width:8, height:8, borderRadius:'50%', background:'var(--success)' }}/>
+            <T s={16} w={600}>northwind_db</T>
+          </Row>
+          <Btn label="Re-ingestar" variant="ghost" ico="db"/>
+        </Row>
+        <TRow header cells={[{v:'Entidad',flex:2},{v:'Tabla física',flex:2.5},{v:'Attrs',flex:.6},{v:'Forms',flex:.6},{v:'',flex:2}]}/>
+        {['customers','orders','products','suppliers'].map((e,i)=>(
+          <TRow key={i} alt={i%2===1} cells={[{v:<T s={13} w={500}>{e}</T>,flex:2},{v:'·  ·  ·',flex:2.5},{v:'·',flex:.6},{v:'·',flex:.6},{v:'',flex:2}]}/>
+        ))}
+      </div>
+    </Shell>
+  );
+}
+
+// ─── SCREEN 6: Schema Ingestion ───────────────────────────────────────────────
+function IngestionScreen() {
+  return (
+    <Shell active="ingestion">
+      <Breadcrumb items={['northwind_db','Schema Ingestion']}/>
+      <Row gap={0} style={{ flex:1, overflow:'hidden' }}>
+
+        {/* Left: Connection form */}
+        <Col gap={0} style={{ width:280, borderRight:'1px solid var(--border)', background:'var(--bg-2)', flexShrink:0 }}>
+          <Row style={{ padding:'8px 14px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)' }}>
+            <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Conexión</T>
+          </Row>
+          <Col gap={12} style={{ padding:14 }}>
+            <Inp label="Host" val="localhost" w={252}/>
+            <Row gap={8}>
+              <Inp label="Puerto" val="5432" w={100}/>
+              <Inp label="Base de datos" val="northwind" w={144}/>
+            </Row>
+            <Inp label="Schema" val="public" w={252}/>
+            <Inp label="Usuario" val="app_user" w={252}/>
+            <Inp label="Contraseña" val="x" type="password" w={252}/>
+            <Row gap={8} align='center'>
+              <Btn label="Probar" variant="subtle"/>
+              <Badge label="✓ OK" v="success"/>
+            </Row>
+          </Col>
+          <div style={{ flex:1 }}/>
+          <div style={{ padding:14, borderTop:'1px solid var(--border)' }}>
+            <Btn label="▶  Ejecutar Ingesta" variant="primary" style={{ width:'100%', justifyContent:'center' }}/>
+          </div>
+        </Col>
+
+        {/* Center: Tables list */}
+        <Col gap={0} style={{ flex:1, borderRight:'1px solid var(--border)' }}>
+          <Row style={{ padding:'8px 14px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)' }} justify='space-between' align='center'>
+            <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Tablas descubiertas (12)</T>
+            <Chk label="Todas" checked={true}/>
+          </Row>
+          <TRow header cells={[{v:'',flex:.25},{v:'Tabla',flex:2.2},{v:'Cols'},{v:'PK'},{v:'Estado'}]}/>
+          {[
+            [true, 'customers',           11, true,  'ok'    ],
+            [true, 'orders',              8,  true,  'ok'    ],
+            [true, 'products',            15, true,  'ok'    ],
+            [true, 'order_details',       5,  true,  'ok'    ],
+            [true, 'categories',          6,  true,  'ok'    ],
+            [true, 'suppliers',           9,  true,  'ok'    ],
+            [false,'pg_stat_user_tables', 22, false, 'sin PK'],
+            [false,'session_log_temp',    4,  false, 'sin PK'],
+          ].map(([chk,tbl,cols,pk,st],i) => (
+            <TRow key={i} alt={i%2===1} cells={[
+              {v:<Chk checked={chk}/>,flex:.25},
+              {v:<T s={12} mono>{tbl}</T>,flex:2.2},
+              {v:<T s={13}>{cols}</T>},
+              {v:pk?<Badge label="✓ PK" v="success"/>:<Badge label="—" v="error"/>},
+              {v:st==='ok'?<Badge label="OK" v="neutral"/>:<Badge label={st} v="warn"/>}
+            ]}/>
+          ))}
+        </Col>
+
+        {/* Right: Ingestion log */}
+        <Col gap={0} style={{ width:295, flexShrink:0 }}>
+          <Row style={{ padding:'8px 14px', borderBottom:'1px solid var(--border)', background:'var(--bg-3)' }} justify='space-between' align='center'>
+            <T s={11} c='var(--t3)' upper style={{ letterSpacing:'0.08em' }}>Log de Ingesta</T>
+            <Badge label="✓ Completado" v="success"/>
+          </Row>
+          <div style={{ flex:1, overflowY:'auto', paddingTop:4 }}>
+            {[
+              [true,  false, 'Conectado a northwind:public'],
+              [true,  false, '12 tablas descubiertas'],
+              [true,  false, "Entity 'customers' · 10 attrs"],
+              [true,  false, "Entity 'orders' · 7 attrs"],
+              [true,  false, "Entity 'products' · 14 attrs"],
+              [true,  false, "Entity 'order_details' · 4 attrs"],
+              [true,  false, "Entity 'categories' · 5 attrs"],
+              [true,  false, "Entity 'suppliers' · 8 attrs"],
+              [false, true,  "'pg_stat_user_tables': sin PK"],
+              [false, true,  "'session_log_temp': sin PK"],
+              [false, true,  "Col 'search_vector' omitida: tsvector"],
+              [true,  false, '4 relaciones FK detectadas'],
+              [true,  false, '6 Entities · 48 Attrs · 4 Relations'],
+            ].map(([ok,warn,txt],i) => <LogLine key={i} ok={ok} warn={warn} text={txt}/>)}
+          </div>
+          <Col gap={8} style={{ padding:14, borderTop:'1px solid var(--border)' }}>
+            <Row justify='space-between'>
+              <T s={12} c='var(--success)'>✓ 6 entidades</T>
+              <T s={12} c='var(--warn)'>⚠ 2 omitidas</T>
+            </Row>
+            <Btn label="Ir a Form Designer →" variant="primary" style={{ width:'100%', justifyContent:'center' }}/>
+          </Col>
+        </Col>
+      </Row>
+    </Shell>
+  );
+}
+
+// ─── TWEAKS ───────────────────────────────────────────────────────────────────
+function ThemeTweaks() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+
+  React.useEffect(() => {
+    applyTheme(t.theme, t.accent);
+  }, [t.theme, t.accent]);
+
+  return (
+    <TweaksPanel>
+      <TweakSection title="Tema">
+        <TweakRadio id="theme" label="Modo" options={['dark','light']} value={t.theme} onChange={v=>setTweak('theme',v)}/>
+      </TweakSection>
+      <TweakSection title="Color de acento">
+        <TweakColor
+          id="accent"
+          label="Paleta"
+          options={[
+            ['#4f8ef7','blue'],
+            ['#a78bfa','purple'],
+            ['#34d399','green'],
+            ['#f59e0b','amber'],
+          ].map(([c,k]) => k)}
+          value={t.accent}
+          onChange={v=>setTweak('accent',v)}
+        />
+      </TweakSection>
+    </TweaksPanel>
+  );
+}
+
+// ─── APP ─────────────────────────────────────────────────────────────────────
+function App() {
+  return (
+    <>
+      <DesignCanvas title="Metadata Framework Tool — Hi-Fi Mockup">
+
+        <DCSection id="s1" title="Home — Conexiones & Entidades">
+          <DCArtboard id="a1" label="Home · Tabla de entidades + panel conexiones" width={1280} height={800}><HomeScreen/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="s2" title="Form Designer">
+          <DCArtboard id="a2" label="Form Designer · Tree izq | Canvas | Propiedades flotante" width={1280} height={800}><DesignerScreen/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="s3" title="Form Runtime">
+          <DCArtboard id="a3" label="Runtime · List / Search" width={1280} height={800}><RuntimeListScreen/></DCArtboard>
+          <DCArtboard id="a4" label="Runtime · CRUD Edit" width={1280} height={800}><RuntimeCRUDScreen/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="s4" title="Modales">
+          <DCArtboard id="a5" label="Modal · Editar conexión (overlay)" width={1280} height={800}><ConnModalScreen/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="s5" title="Schema Ingestion">
+          <DCArtboard id="a6" label="Ingestion · Conexión | Tablas | Log" width={1280} height={800}><IngestionScreen/></DCArtboard>
+        </DCSection>
+
+      </DesignCanvas>
+      <ThemeTweaks/>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
