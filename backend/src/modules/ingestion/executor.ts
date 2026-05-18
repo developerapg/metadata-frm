@@ -42,17 +42,31 @@ export interface LogEntry {
 
 export interface IngestSummary {
   entitiesCreated: number;
+  entitiesPreserved: number;
   attributesCreated: number;
   relationsDetected: number;
   warnings: string[];
 }
 
-/** Re-ingesta bloqueada porque hay FormDefinitions colgando (FR-SI-14, política conservadora). */
+/** Detalle de una entidad bloqueada por tener forms (FR-SI-14 v2). */
+export interface BlockedEntity {
+  entityId: string;
+  tableName: string;
+  formCount: number;
+}
+
+/**
+ * Re-ingesta bloqueada porque alguna de las entidades a re-ingestar tiene
+ * FormDefinitions (FR-SI-14 v2). El detalle permite al cliente listar exactamente
+ * qué entidades y cuántos forms borrar antes de reintentar.
+ */
 export class ReingestionBlockedError extends Error {
   readonly status = 409;
-  constructor(message: string) {
+  readonly blocked: BlockedEntity[];
+  constructor(message: string, blocked: BlockedEntity[] = []) {
     super(message);
     this.name = 'ReingestionBlockedError';
+    this.blocked = blocked;
   }
 }
 
@@ -120,6 +134,7 @@ export async function runIngestion(
   const store = new MetadataStore(cfg);
   const warnings: string[] = [];
   let entitiesCreated = 0;
+  let entitiesPreserved = 0;
   let attributesCreated = 0;
   let relationsDetected = 0;
 
@@ -129,28 +144,98 @@ export async function runIngestion(
     await adapter.bootstrapMetadata(cfg);
     job.log('info', `✓ Tabla METADATA lista en schema "${cfg.schema}"`);
 
-    // ── Step 2: detectar re-ingesta y aplicar wipe & reload (FR-SI-14) ───────
+    // ── Step 2: detectar re-ingesta + bloqueo/wipe SELECTIVO (FR-SI-14 v2) ───
+    // A diferencia del MVP, solo se borran las entidades cuya tabla está en
+    // selectedTables; las demás se preservan con sus atributos, relaciones y forms.
     const existing = await store.findRootProjectByConnection(cfg.database, cfg.schema);
-    if (existing) {
-      const formCount = await store.countFormsUnderProject(existing.IdObject);
-      if (formCount > 0) {
-        throw new ReingestionBlockedError(
-          `Re-ingesta bloqueada: hay ${formCount} formulario(s) diseñado(s) sobre las entidades de este proyecto. ` +
-          `Eliminá los formularios desde el Form Designer antes de re-ingestar, o exportalos si querés conservarlos.`,
-        );
-      }
-      job.log('warn', `⚠ rootProject existente detectado (${existing.IdObject}) — wipe & reload`);
-      await store.wipeProjectArtifacts(existing.IdObject);
-      job.log('info', '✓ Artefactos previos (Entities/Attributes) eliminados');
-    }
 
-    // ── Step 3: listar tablas ────────────────────────────────────────────────
+    // Listado anticipado para poder calcular intersecciones antes del wipe.
     job.log('info', 'Descubriendo tablas…');
     const allTables = await adapter.listTables(cfg);
     const skipped = allTables.filter((t) => !t.hasPrimaryKey);
     const toIngest = allTables.filter(
       (t) => t.hasPrimaryKey && (selectedTables === null || selectedTables.includes(t.name)),
     );
+
+    /**
+     * Estructuras para reparar relaciones cruzadas (FR-SI-15 v2):
+     *  - preservedEntities: id+source de entidades que NO se re-ingestan.
+     *  - oldEntityIdToTable: mapa UUID viejo → nombre de tabla (incluye las que se borrarán).
+     *  - oldAttributeIdToColumn: mapa UUID viejo de Attribute → nombre de columna,
+     *    para entidades a re-ingestar (se usa para reasignar Relation.relatedAttribute).
+     */
+    interface PreservedEntity {
+      id: string;
+      source: string;
+      content: unknown;
+    }
+    let preservedEntities: PreservedEntity[] = [];
+    const oldEntityIdToTable = new Map<string, string>();
+    const oldAttributeIdToColumn = new Map<string, { table: string; column: string }>();
+
+    if (existing) {
+      const existingEntities = await store.findEntitiesByProject(existing.IdObject);
+      for (const e of existingEntities) oldEntityIdToTable.set(e.id, e.source);
+
+      const reingestNames = new Set(toIngest.map((t) => t.name));
+      const entitiesToWipe = existingEntities.filter((e) => reingestNames.has(e.source));
+      preservedEntities = existingEntities.filter((e) => !reingestNames.has(e.source));
+
+      // Bloqueo selectivo: solo importa si las entidades a re-ingestar tienen forms.
+      if (entitiesToWipe.length > 0) {
+        const formCounts = await store.countFormsByEntities(entitiesToWipe.map((e) => e.id));
+        const blocked: BlockedEntity[] = [];
+        for (const e of entitiesToWipe) {
+          const n = formCounts.get(e.id) ?? 0;
+          if (n > 0) blocked.push({ entityId: e.id, tableName: e.source, formCount: n });
+        }
+        if (blocked.length > 0) {
+          const detail = blocked
+            .map((b) => `"${b.tableName}" (${b.formCount} form${b.formCount === 1 ? '' : 's'})`)
+            .join(', ');
+          throw new ReingestionBlockedError(
+            `Re-ingesta bloqueada: las siguientes entidades tienen formularios y se incluyen en la selección: ${detail}. ` +
+              `Eliminá esos formularios desde el Form Designer antes de re-ingestar.`,
+            blocked,
+          );
+        }
+      }
+
+      // Capturar columnas físicas viejas de cada entidad a re-borrar, para reparar
+      // Relation.relatedAttribute si una entidad preservada apunta a algún Attribute viejo.
+      if (entitiesToWipe.length > 0) {
+        for (const e of entitiesToWipe) {
+          const attrs = await store.findChildren(e.id);
+          for (const a of attrs) {
+            if (a.ObjectType === OBJECT_TYPE.attribute) {
+              const c = (a.Content ?? {}) as { name?: string; metadata?: { source?: string } };
+              const col = c.metadata?.source ?? c.name ?? '';
+              if (col) {
+                oldAttributeIdToColumn.set(a.IdObject, { table: e.source, column: col });
+              }
+            }
+          }
+        }
+      }
+
+      if (entitiesToWipe.length > 0) {
+        job.log(
+          'warn',
+          `⚠ rootProject existente (${existing.IdObject}) — re-ingesta selectiva de ${entitiesToWipe.length} entidad(es)`,
+        );
+        await store.wipeEntities(entitiesToWipe.map((e) => e.id));
+        job.log(
+          'info',
+          `✓ Artefactos previos eliminados (${entitiesToWipe.length} entidad(es) borrada(s), ${preservedEntities.length} preservada(s))`,
+        );
+      } else {
+        job.log(
+          'info',
+          `↺ rootProject existente — ${preservedEntities.length} entidad(es) preservada(s), nada a re-ingestar todavía`,
+        );
+      }
+    }
+    entitiesPreserved = preservedEntities.length;
 
     for (const t of skipped) {
       const msg = `⚠ Tabla "${t.name}" omitida — sin clave primaria (FR-SI-08)`;
@@ -298,8 +383,20 @@ export async function runIngestion(
     }
 
     // ── Step 6: segunda pasada — resolver UUIDs en attributes[] y relations[] ──
+    // El mapa cubre tanto entidades re-ingestadas (pending) como entidades preservadas,
+    // para que las relaciones cruzadas se cierren en ambos sentidos (FR-SI-15 v2).
     const entityIdByTable = new Map<string, string>();
     for (const p of pending) entityIdByTable.set(p.tableName, p.row.IdObject);
+    for (const e of preservedEntities) entityIdByTable.set(e.source, e.id);
+
+    // Atributos físicos por tabla para entidades re-ingestadas — usado al reparar
+    // Relation.relatedAttribute de entidades preservadas que apuntaban a UUIDs viejos.
+    const newAttrIdByTableColumn = new Map<string, string>(); // key: `${table}|${column}`
+    for (const p of pending) {
+      for (const [col, id] of Object.entries(p.attributeIds)) {
+        newAttrIdByTableColumn.set(`${p.tableName}|${col}`, id);
+      }
+    }
 
     for (const p of pending) {
       const relations: Relation[] = [];
@@ -335,10 +432,83 @@ export async function runIngestion(
       await store.updateContent(p.row.IdObject, finalEntityContent);
     }
 
-    const summary: IngestSummary = { entitiesCreated, attributesCreated, relationsDetected, warnings };
+    // ── Step 7: reparar relaciones de entidades preservadas (FR-SI-15 v2) ────
+    // Una entidad preservada puede tener Content.relations[] que apunte a UUIDs
+    // de entidades que acaban de re-ingestarse (UUIDs viejos ya inválidos). Re-mapeamos.
+    let relationsRepaired = 0;
+    for (const pe of preservedEntities) {
+      const content = (pe.content ?? {}) as EntityContent & {
+        relations?: Relation[];
+      };
+      const oldRelations = content.relations ?? [];
+      if (oldRelations.length === 0) continue;
+
+      const newRelations: Relation[] = [];
+      let changed = false;
+      for (const rel of oldRelations) {
+        // Si el target sigue siendo válido (entidad preservada que no se tocó), conservar.
+        const targetStillValid = preservedEntities.some((p) => p.id === rel.relatedEntity);
+        if (targetStillValid) {
+          newRelations.push(rel);
+          continue;
+        }
+        // Si no es válido, intentar re-mapear vía oldEntityIdToTable.
+        const targetTable = oldEntityIdToTable.get(rel.relatedEntity);
+        const newTargetId = targetTable ? entityIdByTable.get(targetTable) : undefined;
+        if (!newTargetId) {
+          const msg = `⚠ Relation "${rel.id}" en entidad preservada "${pe.source}" eliminada — destino huérfano`;
+          job.log('warn', msg);
+          warnings.push(msg);
+          changed = true;
+          continue;
+        }
+        // Re-mapear relatedAttribute si apuntaba a un Attribute viejo de una entidad re-ingestada.
+        let newRelatedAttr: string | undefined;
+        if (rel.relatedAttribute) {
+          const oldAttr = oldAttributeIdToColumn.get(rel.relatedAttribute);
+          if (oldAttr) {
+            newRelatedAttr = newAttrIdByTableColumn.get(`${oldAttr.table}|${oldAttr.column}`);
+          } else {
+            // Si no estaba mapeado, asumir que sigue siendo válido (apuntaba a una entidad preservada).
+            newRelatedAttr = rel.relatedAttribute;
+          }
+        }
+        const repaired: Relation = {
+          id: rel.id,
+          relatedEntity: newTargetId,
+          cardinality: rel.cardinality,
+          ...(newRelatedAttr ? { relatedAttribute: newRelatedAttr } : {}),
+        };
+        newRelations.push(repaired);
+        relationsRepaired++;
+        changed = true;
+      }
+      if (changed) {
+        const updatedContent: EntityContent = {
+          ...(content as EntityContent),
+          ...(newRelations.length > 0 ? { relations: newRelations } : {}),
+        };
+        if (newRelations.length === 0 && 'relations' in updatedContent) {
+          delete (updatedContent as { relations?: Relation[] }).relations;
+        }
+        validateArtifact('Entity', updatedContent);
+        await store.updateContent(pe.id, updatedContent);
+      }
+    }
+    if (relationsRepaired > 0) {
+      job.log('info', `✓ ${relationsRepaired} relación(es) cruzada(s) re-mapeada(s) en entidades preservadas`);
+    }
+
+    const summary: IngestSummary = {
+      entitiesCreated,
+      entitiesPreserved,
+      attributesCreated,
+      relationsDetected,
+      warnings,
+    };
     job.log(
       'info',
-      `✓ Ingesta completada — ${entitiesCreated} entidades, ${attributesCreated} atributos, ${relationsDetected} relaciones`,
+      `✓ Ingesta completada — ${entitiesCreated} entidades creadas, ${entitiesPreserved} preservadas, ${attributesCreated} atributos, ${relationsDetected} relaciones`,
     );
     job.finish(summary);
     return summary;

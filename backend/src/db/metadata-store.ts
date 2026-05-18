@@ -212,6 +212,67 @@ export class MetadataStore {
     );
   }
 
+  /**
+   * Lista las Entities hijas de un rootProject devolviendo {id, source}, donde
+   * source es Content.source (nombre de la tabla física). Habilita el mapeo
+   * tableName → entityId necesario para re-ingesta selectiva (FR-SI-14 v2).
+   */
+  async findEntitiesByProject(
+    rootProjectId: string,
+  ): Promise<Array<{ id: string; source: string; content: unknown }>> {
+    const res = await this.pool.query<{ IdObject: string; Content: unknown }>(
+      `SELECT "IdObject", "Content"
+         FROM ${this.q('metadata')}
+        WHERE "ObjectType" = ${OBJECT_TYPE.Entity} AND "parent" = $1`,
+      [rootProjectId],
+    );
+    return res.rows.map((r) => {
+      const c = (r.Content ?? {}) as { source?: string };
+      return { id: r.IdObject, source: c.source ?? '', content: r.Content };
+    });
+  }
+
+  /**
+   * Cuenta FormDefinitions agrupados por Entity padre. Bloqueante selectivo
+   * para re-ingesta de entidades específicas (FR-SI-14 v2): si alguna entidad
+   * a re-ingestar tiene forms > 0, el caller debe rechazar con 409.
+   */
+  async countFormsByEntities(entityIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (entityIds.length === 0) return counts;
+    const res = await this.pool.query<{ parent: string; n: string }>(
+      `SELECT "parent", COUNT(*)::text AS n
+         FROM ${this.q('metadata')}
+        WHERE "ObjectType" = ${OBJECT_TYPE.FormDefinition}
+          AND "parent" = ANY($1::uuid[])
+        GROUP BY "parent"`,
+      [entityIds],
+    );
+    for (const row of res.rows) counts.set(row.parent, Number(row.n));
+    return counts;
+  }
+
+  /**
+   * Borra un subconjunto de Entities (y sus Attributes hijos). Generaliza
+   * wipeProjectArtifacts para re-ingesta selectiva: el caller verifica antes
+   * que ninguna entidad de la lista tenga FormDefinitions.
+   */
+  async wipeEntities(entityIds: string[]): Promise<void> {
+    if (entityIds.length === 0) return;
+    await this.pool.query(
+      `DELETE FROM ${this.q('metadata')}
+        WHERE "ObjectType" = ${OBJECT_TYPE.attribute}
+          AND "parent" = ANY($1::uuid[])`,
+      [entityIds],
+    );
+    await this.pool.query(
+      `DELETE FROM ${this.q('metadata')}
+        WHERE "ObjectType" = ${OBJECT_TYPE.Entity}
+          AND "IdObject" = ANY($1::uuid[])`,
+      [entityIds],
+    );
+  }
+
   /** Borra el rootProject entero. Solo válido si no hay FormDefinitions colgando. */
   async deleteRootProject(rootProjectId: string): Promise<void> {
     await this.wipeProjectArtifacts(rootProjectId);

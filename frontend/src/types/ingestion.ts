@@ -18,9 +18,18 @@ export interface PreviewResult {
 
 export interface IngestSummary {
   entitiesCreated: number;
+  /** Entidades preservadas por re-ingesta selectiva (FR-SI-14 v2). */
+  entitiesPreserved: number;
   attributesCreated: number;
   relationsDetected: number;
   warnings: string[];
+}
+
+/** Detalle de entidad bloqueada por tener formularios al re-ingestar (FR-SI-14 v2). */
+export interface BlockedEntity {
+  entityId: string;
+  tableName: string;
+  formCount: number;
 }
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'done';

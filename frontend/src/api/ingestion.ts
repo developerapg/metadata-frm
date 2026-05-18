@@ -1,6 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from './client';
-import type { PreviewResult, IngestSummary, LogEntry, IngestionState } from '../types/ingestion';
+import type {
+  PreviewResult,
+  IngestSummary,
+  LogEntry,
+  IngestionState,
+  BlockedEntity,
+} from '../types/ingestion';
 
 export function useIngestionState(connectionId: number | undefined) {
   return useQuery({
@@ -33,7 +39,7 @@ export function subscribeToJob(
   jobId: string,
   onLog: (entry: LogEntry) => void,
   onDone: (summary: IngestSummary | null) => void,
-  onError: (msg: string) => void,
+  onError: (msg: string, blocked?: BlockedEntity[]) => void,
 ): () => void {
   const es = new EventSource(`/api/ingestion/stream/${jobId}`);
 
@@ -46,7 +52,7 @@ export function subscribeToJob(
         onDone((data.summary as IngestSummary) ?? null);
         es.close();
       } else if (data.type === 'error') {
-        onError(data.message as string);
+        onError(data.message as string, data.blocked as BlockedEntity[] | undefined);
         es.close();
       }
     } catch {

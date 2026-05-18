@@ -10,7 +10,7 @@ import { Btn } from '../../components/Btn';
 import { Icon } from '../../components/Icon';
 import { Badge, Dot, Tag } from '../../components/Badge';
 import { useUI } from '../../stores/ui';
-import type { PreviewTable, LogEntry, IngestSummary } from '../../types/ingestion';
+import type { PreviewTable, LogEntry, IngestSummary, BlockedEntity } from '../../types/ingestion';
 
 type JobStatus = 'idle' | 'running' | 'done' | 'error';
 
@@ -38,6 +38,7 @@ export function IngestionPage({
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [jobStatus, setJobStatus] = useState<JobStatus>('idle');
   const [summary, setSummary] = useState<IngestSummary | null>(null);
+  const [blockedEntities, setBlockedEntities] = useState<BlockedEntity[]>([]);
   const logEndRef = useRef<HTMLDivElement>(null);
 
   const appendLog = useCallback((entry: LogEntry) => {
@@ -56,6 +57,7 @@ export function IngestionPage({
     setLogs([]);
     setJobStatus('idle');
     setSummary(null);
+    setBlockedEntities([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id]);
 
@@ -97,6 +99,7 @@ export function IngestionPage({
     if (!active) return;
     setLogs([]);
     setSummary(null);
+    setBlockedEntities([]);
     setJobStatus('running');
     executeMutation.mutate(
       {
@@ -113,9 +116,10 @@ export function IngestionPage({
               setJobStatus('done');
               stateQuery.refetch();
             },
-            (msg) => {
+            (msg, blocked) => {
               appendLog({ level: 'error', message: msg, ts: new Date().toISOString() });
               setJobStatus('error');
+              if (blocked && blocked.length > 0) setBlockedEntities(blocked);
             },
           );
         },
@@ -166,14 +170,6 @@ export function IngestionPage({
     <div className="flex flex-1 min-h-0 flex-col">
       {/* Topbar with active connection summary */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border">
-        <Btn
-          label="Inicio"
-          icon="back"
-          variant="ghost"
-          size="sm"
-          onClick={onGoToHome}
-        />
-        <span className="w-px h-4 bg-border" aria-hidden />
         <Dot active />
         <span className="text-[16px] font-semibold text-t1">{active.name}</span>
         <Tag>{active.schema}</Tag>
@@ -226,6 +222,14 @@ export function IngestionPage({
             )}
           </div>
 
+          {tables.length > 0 && stateQuery.data?.ingested && (
+            <div className="px-5 py-2 border-b border-border bg-bg2 text-[11px] text-t3">
+              <span className="text-accent font-medium">Re-ingesta selectiva.</span>{' '}
+              Las tablas que marques se borran y recrean; las demás entidades existentes
+              ({stateQuery.data.entities.length}) permanecen intactas con sus formularios.
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto">
             {previewMutation.isPending && (
               <p className="text-t3 text-[12px] p-5">Descubriendo schema…</p>
@@ -273,8 +277,8 @@ export function IngestionPage({
                     ))}
                   </div>
                   <p className="text-[11px] text-t3 italic">
-                    Re-ingestar aplica wipe & reload: elimina y recrea Entities/Attributes
-                    preservando formularios (FR-SI-14).
+                    Re-ingestar es selectivo: solo las tablas que marques se borran y recrean.
+                    Las demás entidades permanecen intactas con sus atributos, relaciones y formularios.
                   </p>
                 </div>
               ) : (
@@ -335,15 +339,31 @@ export function IngestionPage({
 
           {/* Footer with execute button */}
           {tables.length > 0 && (
-            <div className="px-5 py-3 border-t border-border flex items-center justify-between">
-              <span className="text-[11px] text-t3">
-                {previewMutation.data?.ingestable} ingestable(s) · {previewMutation.data?.omitted}{' '}
-                omitida(s)
-              </span>
+            <div className="px-5 py-3 border-t border-border flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 text-[11px] text-t3">
+                <span>
+                  {previewMutation.data?.ingestable} ingestable(s) · {previewMutation.data?.omitted}{' '}
+                  omitida(s)
+                </span>
+                {stateQuery.data?.ingested && (
+                  <span>
+                    Se re-ingestarán <span className="text-t2 font-medium">{selectedCount}</span>{' '}
+                    tabla(s).{' '}
+                    {stateQuery.data.entities.length - selectedCount > 0 && (
+                      <>
+                        <span className="text-t2 font-medium">
+                          {stateQuery.data.entities.length - selectedCount}
+                        </span>{' '}
+                        entidad(es) existente(s) permanecerá(n) intacta(s).
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
               <Btn
                 label={jobStatus === 'running' ? 'Ingesta en curso…' : '▶ Ejecutar Ingesta'}
                 variant="primary"
-                disabled={ingestableCount === 0 || jobStatus === 'running'}
+                disabled={selectedCount === 0 || jobStatus === 'running'}
                 onClick={handleExecute}
               />
             </div>
@@ -422,7 +442,10 @@ export function IngestionPage({
           {jobStatus === 'done' && summary && (
             <div className="p-3 border-t border-border flex flex-col gap-2">
               <div className="flex gap-2 flex-wrap">
-                <Badge variant="success">✓ {summary.entitiesCreated} entidades</Badge>
+                <Badge variant="success">✓ {summary.entitiesCreated} creadas</Badge>
+                {summary.entitiesPreserved > 0 && (
+                  <Badge variant="neutral">{summary.entitiesPreserved} preservadas</Badge>
+                )}
                 <Badge variant="neutral">{summary.attributesCreated} attrs</Badge>
                 <Badge variant="neutral">{summary.relationsDetected} rel</Badge>
                 {summary.warnings.length > 0 && (
@@ -432,6 +455,37 @@ export function IngestionPage({
               <Btn
                 label="Ir a Form Designer →"
                 variant="primary"
+                size="sm"
+                icon="edit"
+                onClick={onGoToDesigner}
+              />
+            </div>
+          )}
+
+          {jobStatus === 'error' && blockedEntities.length > 0 && (
+            <div className="p-3 border-t border-border flex flex-col gap-2 bg-err-dim/30">
+              <span className="text-[12px] font-medium text-err">
+                Re-ingesta bloqueada por formularios
+              </span>
+              <span className="text-[11px] text-t2">
+                Eliminá los formularios de estas entidades desde el Form Designer y reintentá:
+              </span>
+              <ul className="flex flex-col gap-1">
+                {blockedEntities.map((b) => (
+                  <li
+                    key={b.entityId}
+                    className="flex items-center justify-between gap-2 text-[11px] text-t2"
+                  >
+                    <span className="font-mono truncate">{b.tableName}</span>
+                    <Badge variant="warn">
+                      {b.formCount} form{b.formCount === 1 ? '' : 's'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+              <Btn
+                label="Ir a Form Designer →"
+                variant="ghost"
                 size="sm"
                 icon="edit"
                 onClick={onGoToDesigner}

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { IngestionService } from './service.js';
 import { HttpError } from '../connections/service.js';
+import { ReingestionBlockedError } from './executor.js';
 
 interface Deps { service: IngestionService; }
 
@@ -81,7 +82,14 @@ export async function ingestionRoutes(app: FastifyInstance, { service }: Deps) {
       };
 
       const onError = (err: Error) => {
-        send({ type: 'error', message: err.message });
+        const payload: { type: 'error'; message: string; blocked?: unknown } = {
+          type: 'error',
+          message: err.message,
+        };
+        if (err instanceof ReingestionBlockedError) {
+          payload.blocked = err.blocked;
+        }
+        send(payload);
         cleanup();
         reply.raw.end();
       };

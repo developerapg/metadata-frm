@@ -2,10 +2,12 @@ import { Icon, type IconName } from '../components/Icon';
 import { Dot, Badge } from '../components/Badge';
 import type { ConnectionDto } from '../types/connection';
 
+export type ModuleId = 'home' | 'designer' | 'runtime' | 'ingestion';
+
 interface SidebarProps {
   connections: ConnectionDto[];
-  activeModule: 'home' | 'designer' | 'runtime' | 'ingestion';
-  onModule: (m: SidebarProps['activeModule']) => void;
+  activeModule: ModuleId;
+  onModule: (m: ModuleId) => void;
   onEditConnection: (c: ConnectionDto) => void;
   onActivateConnection: (id: number) => void;
   onDeleteConnection: (c: ConnectionDto) => void;
@@ -13,9 +15,12 @@ interface SidebarProps {
   onSettings: () => void;
   connectionsOpen: boolean;
   onToggleConnections: () => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
 }
 
-const MODULES: Array<{ id: SidebarProps['activeModule']; label: string; icon: IconName }> = [
+const MODULES: Array<{ id: ModuleId; label: string; icon: IconName }> = [
+  { id: 'home', label: 'Inicio', icon: 'home' },
   { id: 'ingestion', label: 'Schema Ingestion', icon: 'db' },
   { id: 'designer', label: 'Form Designer', icon: 'edit' },
   { id: 'runtime', label: 'Runtime', icon: 'play' },
@@ -32,7 +37,13 @@ export function Sidebar({
   onSettings,
   connectionsOpen,
   onToggleConnections,
+  sidebarOpen,
+  onToggleSidebar,
 }: SidebarProps) {
+  if (!sidebarOpen) {
+    return <SidebarCollapsed activeModule={activeModule} onModule={onModule} onExpand={onToggleSidebar} />;
+  }
+
   return (
     <aside className="w-[230px] shrink-0 bg-bg2 border-r border-border flex flex-col">
       {/* Logo row */}
@@ -42,6 +53,15 @@ export function Sidebar({
         </div>
         <span className="text-[14px] font-semibold text-t1">MFT</span>
         <Badge variant="neutral" className="ml-auto">Beta</Badge>
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          className="text-t3 hover:text-t1"
+          aria-label="Colapsar sidebar"
+          title="Colapsar sidebar"
+        >
+          <Icon name="chevL" size={13} />
+        </button>
       </div>
 
       {/* Conexiones — cards (estilo del ex-ConnectionsPanel derecho) */}
@@ -159,6 +179,48 @@ export function Sidebar({
           <span>Configuración</span>
         </button>
       </div>
+    </aside>
+  );
+}
+
+function SidebarCollapsed({
+  activeModule,
+  onModule,
+  onExpand,
+}: {
+  activeModule: ModuleId;
+  onModule: (m: ModuleId) => void;
+  onExpand: () => void;
+}) {
+  return (
+    <aside className="w-[26px] shrink-0 bg-bg2 border-r border-border flex flex-col items-center py-3 gap-2 text-t3">
+      <button
+        type="button"
+        onClick={onExpand}
+        className="hover:text-t1"
+        aria-label="Expandir sidebar"
+        title="Expandir sidebar"
+      >
+        <Icon name="chevR" size={13} />
+      </button>
+      <div className="w-3 h-px bg-border my-1" aria-hidden />
+      {MODULES.map((m) => {
+        const active = activeModule === m.id;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onModule(m.id)}
+            className={`w-5 h-5 flex items-center justify-center rounded-sm transition-colors ${
+              active ? 'text-accent' : 'hover:text-t1'
+            }`}
+            aria-label={m.label}
+            title={m.label}
+          >
+            <Icon name={m.icon} size={13} />
+          </button>
+        );
+      })}
     </aside>
   );
 }

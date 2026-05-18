@@ -61,7 +61,7 @@ Este SRS se construye sobre los siguientes documentos. Cuando un concepto no se 
 
 - Las definiciones de proyectos y cadenas de conexión se almacenan en texto plano en un archivo de configuración del filesystem del servidor; su ruta se inyecta vía variable de entorno (MVP en entorno controlado).
 
-- Re-ingesta de un rootProject existente: se aplica wipe & reload de Entities/Attributes, preservando los FormDefinitions ya creados. Si el esquema físico cambia, el sistema marca los FormFields huérfanos como inválidos y los reporta.
+- Re-ingesta selectiva de un rootProject existente (v2): el usuario elige qué tablas re-ingestar. Solo las Entities cuya tabla física aparece en la selección se borran y recrean; las demás permanecen intactas con sus Attributes, Relations y FormDefinitions. Si el esquema físico cambia y elimina/modifica Attributes referenciados por FormFields, esos campos se marcan inválidos y se reportan. Las relaciones de Entities preservadas hacia Entities re-ingestadas se re-mapean automáticamente a los nuevos UUIDs.
 
 - Catálogo de componentes UI hardcodeado en frontend para el MVP, encapsulado en un ComponentRegistry con interfaz preparada para extensión futura vía metadata.
 
@@ -114,9 +114,9 @@ Cada requerimiento usa "debe" para indicar obligatoriedad. Los identificadores s
 
 **FR-SI-13 ****[Reporte] **El sistema debe generar y mostrar al usuario, al finalizar la ingesta, un reporte con: número de entidades creadas, número de atributos creados, número de relaciones detectadas, lista de tablas omitidas por falta de PK, y lista de columnas omitidas por tipo no soportado.
 
-**FR-SI-14 ****[Re-ingesta] **El sistema debe permitir re-ingestar un rootProject existente, aplicando wipe & reload de las Entities y Attributes asociados, preservando los FormDefinitions ya creados.
+**FR-SI-14 (v2) ****[Re-ingesta selectiva] **El sistema debe permitir re-ingestar un subconjunto de tablas de un rootProject existente. El wipe & reload se aplica **solo** a las Entities cuya tabla física aparece en `selectedTables` (o a todas si `selectedTables === null`). Las Entities no incluidas en la selección se preservan junto con sus Attributes, Relations y FormDefinitions. El bloqueo por formularios pre-existentes opera **solo sobre las Entities a re-ingestar**: si alguna de ellas tiene FormDefinitions, el sistema rechaza la operación con 409 e indica al cliente qué entidades y cuántos forms eliminar.
 
-**FR-SI-15 ****[Re-ingesta] **Cuando una re-ingesta elimine o modifique el dataType de un Attribute referenciado por un FormField existente, el sistema debe marcar dicho FormField como inválido (flag invalid:true en su Content, conforme al Framework Conceptual v1.1 §5.5) y listarlo en el reporte de re-ingesta para revisión manual.
+**FR-SI-15 (v2) ****[Coherencia de relaciones cruzadas] **Tras una re-ingesta selectiva, el sistema debe actualizar las `Content.relations[]` de las Entities preservadas para apuntar a los nuevos UUIDs de las Entities re-ingestadas (`relatedEntity` y, si aplica, `relatedAttribute`). Las relaciones cuyo destino ya no existe (huérfanas) se eliminan con warning en el log. Cuando una re-ingesta elimine o modifique el dataType de un Attribute referenciado por un FormField existente, el sistema debe marcar dicho FormField como inválido (flag `invalid:true` en su Content, conforme al Framework Conceptual v1.1 §5.5) y listarlo en el reporte para revisión manual.
 
 **FR-SI-16 ****[Estado] **Al abrir el módulo de Schema Ingestion para una conexión que ya tiene un rootProject persistido en METADATA, el sistema debe reconstruir la vista mostrando las Entities ya ingestadas (nombre, tabla física, número de atributos, número de relaciones) sin requerir que el usuario re-ejecute la introspección. La detección se realiza leyendo METADATA en la BD del usuario filtrando por ObjectType=1 y un ObjectName canónico que identifique unívocamente la conexión (convención `&lt;database&gt;__&lt;schema&gt;`). Esta operación es de solo lectura y no escribe artefactos.
 
@@ -477,7 +477,7 @@ Todos los endpoints retornan JSON. Los errores siguen el formato { code, message
 
 - Componentes UI avanzados: file upload, rich-text, campos geográficos.
 
-- Re-ingesta incremental con detección automática de cambios (diff). El MVP soporta re-ingesta wipe & reload completa.
+- Detección automática de diffs estructurales entre ingestas (diff de columnas, tipos, FKs). La re-ingesta selectiva (v2) ya permite al usuario elegir qué tablas refrescar, pero no detecta cambios automáticamente — la decisión sigue siendo manual.
 
 - Búsqueda semántica en runtime: el contrato y la opción en el Designer están definidos, pero la ejecución retorna HTTP 501.
 

@@ -1,5 +1,13 @@
 # Handoff: Metadata Framework Tool (MFT)
 
+> **Aviso post-MVP (v2):** este documento describe el prototipo original. La implementación viva diverge en estos puntos — siempre prevalece el código y la sección "Post-MVP changes" de `CLAUDE.md`:
+>
+> - **CRUD y List/Search se fusionaron en un único tipo de form.** No hay toggle CRUD/List en el toolbar.
+> - **El Properties panel es fijo a la derecha** (280px, colapsable a strip 26px), **no** flotante absolute-bottom-right.
+> - **El sidebar izquierdo es totalmente colapsable** a strip 26px.
+> - **El botón "Inicio" vive en el menú de Módulos**, no en cada toolbar.
+> - Los cambios de propiedades se aplican en vivo al canvas; navegaciones con cambios sin guardar muestran un `ConfirmModal` global.
+
 ## Overview
 
 La **Metadata Framework Tool** es una herramienta interna web que materializa un framework de metadata en tres módulos:

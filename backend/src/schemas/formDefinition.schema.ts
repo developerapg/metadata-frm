@@ -10,6 +10,10 @@ import type { JSONSchemaType } from 'ajv';
  * Los `fields[].attributeId` apuntan por UUID al Attribute (ObjectType=6) hijo de la
  * Entity padre. La validez referencial NO se valida en AJV (cross-artifact),
  * se valida en el FormsService antes de persistir.
+ *
+ * Nota histórica: `mode` ('crud' | 'list') existía como discriminador en MVP v1.
+ * Desde v2 todos los forms son unificados (CRUD + listado en una sola definición);
+ * el campo se preserva por compatibilidad con datos antiguos pero ya no afecta el UI.
  */
 
 export type FormMode = 'crud' | 'list';

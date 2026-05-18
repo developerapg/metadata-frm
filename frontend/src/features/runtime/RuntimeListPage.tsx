@@ -57,9 +57,7 @@ export function RuntimeListPage({
       return;
     }
     if (formId && formsQuery.data.some((f) => f.id === formId)) return;
-    const preferred =
-      formsQuery.data.find((f) => f.mode === 'list') ?? formsQuery.data[0];
-    setFormId(preferred?.id ?? null);
+    setFormId(formsQuery.data[0]?.id ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formsQuery.data]);
 
@@ -195,9 +193,6 @@ export function RuntimeListPage({
     <main className="flex-1 flex flex-col min-w-0">
       {/* Topbar */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border bg-bg2 flex-wrap">
-        <Btn label="Inicio" icon="back" variant="ghost" size="sm" onClick={onGoToHome} />
-        <span className="w-px h-4 bg-border" aria-hidden />
-
         <select
           value={entityId ?? ''}
           onChange={(e) => {
@@ -228,7 +223,7 @@ export function RuntimeListPage({
             <option value="">— Selecciona form —</option>
             {forms.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name} · {f.mode} · v{f.version}
+                {f.name} · v{f.version}
               </option>
             ))}
           </select>

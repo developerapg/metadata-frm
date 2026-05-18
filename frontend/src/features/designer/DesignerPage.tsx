@@ -15,7 +15,12 @@ import { useDesigner } from '../../stores/designer';
 import { AttributeTree, AttributeTreeCollapsed } from './AttributeTree';
 import { Canvas } from './Canvas';
 import { PreviewModal } from './PreviewModal';
-import { PropertiesPanel } from './PropertiesPanel';
+import { PropertiesPanel, PropertiesPanelCollapsed } from './PropertiesPanel';
+import { ManageFormsModal } from './ManageFormsModal';
+import { useUI } from '../../stores/ui';
+import { useDirtyGuard } from '../../stores/dirtyGuard';
+import { Skeleton } from '../../components/Skeleton';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import type { SaveFormInput } from '../../types/form';
 
 interface Props {
@@ -39,7 +44,6 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
 
   const setEntity = useDesigner((s) => s.setEntity);
   const setFormName = useDesigner((s) => s.setFormName);
-  const setMode = useDesigner((s) => s.setMode);
   const addField = useDesigner((s) => s.addField);
   const removeField = useDesigner((s) => s.removeField);
   const reorderFields = useDesigner((s) => s.reorderFields);
@@ -53,6 +57,58 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
   const [previewOpen, setPreviewOpen] = useState(false);
   /** id solicitado para hidratar — null = borrador nuevo. */
   const [loadingFormId, setLoadingFormId] = useState<string | null>(null);
+
+  const propsPanelOpen = useUI((s) => s.propsPanelOpen);
+  const togglePropsPanel = useUI((s) => s.togglePropsPanel);
+  const requestGuard = useDirtyGuard((s) => s.request);
+
+  const [deleteFormConfirm, setDeleteFormConfirm] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+
+  const guardedChangeEntity = (next: string | null) => {
+    if (dirty) {
+      requestGuard({
+        title: 'Cambios sin guardar',
+        message: 'Cambiar de entidad descarta el formulario en edición.',
+        onConfirm: () => setEntity(next),
+      });
+      return;
+    }
+    setEntity(next);
+  };
+
+  const guardedChangeForm = (value: string) => {
+    if (value === '__manage') {
+      // Abrir modal de gestión — no toca el form actualmente abierto.
+      setManageOpen(true);
+      return;
+    }
+    const apply = () => {
+      if (!entity) return;
+      if (value === '__new') {
+        newDraft(entity.id);
+        setLoadingFormId(null);
+      } else {
+        setLoadingFormId(value);
+      }
+    };
+    if (dirty) {
+      requestGuard({
+        title: 'Cambios sin guardar',
+        message: 'Cambiar de formulario descarta los cambios actuales.',
+        onConfirm: apply,
+      });
+      return;
+    }
+    apply();
+  };
+
+  const handleAfterDelete = (deletedIds: Set<string>) => {
+    if (formId && deletedIds.has(formId) && entity) {
+      newDraft(entity.id);
+      setLoadingFormId(null);
+    }
+  };
 
   // Entidad inicial desde Home
   useEffect(() => {
@@ -126,9 +182,14 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
     }
   };
 
-  const onDeleteForm = async () => {
+  const onDeleteForm = () => {
     if (!active || !formId) return;
-    if (!confirm(`¿Eliminar el formulario "${formName}"?`)) return;
+    setDeleteFormConfirm(true);
+  };
+
+  const confirmDeleteForm = async () => {
+    setDeleteFormConfirm(false);
+    if (!active || !formId) return;
     try {
       await deleteMut.mutateAsync({ connectionId: active.id, formId });
       newDraft(entity!.id);
@@ -174,12 +235,9 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
     <main className="flex-1 flex flex-col min-w-0">
       {/* Toolbar */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border bg-bg2 flex-wrap">
-        <Btn label="Inicio" icon="back" variant="ghost" size="sm" onClick={onGoToHome} />
-        <span className="w-px h-4 bg-border" aria-hidden />
-
         <select
           value={entityId ?? ''}
-          onChange={(e) => setEntity(e.target.value || null)}
+          onChange={(e) => guardedChangeEntity(e.target.value || null)}
           className="h-[28px] px-2 text-[12px] bg-bg3 border border-border rounded-[4px] text-t1 focus:outline-none focus:border-accent"
           style={{ minWidth: 170 }}
         >
@@ -196,15 +254,7 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
             <span className="w-px h-4 bg-border" aria-hidden />
             <select
               value={formId ?? '__new'}
-              onChange={(e) => {
-                if (dirty && !confirm('Hay cambios sin guardar. ¿Descartar?')) return;
-                if (e.target.value === '__new') {
-                  newDraft(entity.id);
-                  setLoadingFormId(null);
-                } else {
-                  setLoadingFormId(e.target.value);
-                }
-              }}
+              onChange={(e) => guardedChangeForm(e.target.value)}
               className="h-[28px] px-2 text-[12px] bg-bg3 border border-border rounded-[4px] text-t1 focus:outline-none focus:border-accent"
               style={{ minWidth: 180 }}
               title="Form a editar"
@@ -212,9 +262,12 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
               <option value="__new">+ Nuevo formulario</option>
               {formsForEntity.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} · {f.mode} · v{f.version}
+                  {f.name} · v{f.version}
                 </option>
               ))}
+              {formsForEntity.length > 0 && (
+                <option value="__manage">— Gestionar formularios… —</option>
+              )}
             </select>
 
             <input
@@ -225,20 +278,6 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
               style={{ minWidth: 200 }}
             />
 
-            <div className="flex items-center bg-bg3 border border-border rounded-[4px] overflow-hidden">
-              {(['crud', 'list'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  className={`px-3 py-1 text-[12px] font-medium transition-colors ${
-                    mode === m ? 'bg-accent-dim text-accent' : 'text-t2 hover:text-t1'
-                  }`}
-                >
-                  {m === 'crud' ? 'CRUD' : 'List/Search'}
-                </button>
-              ))}
-            </div>
           </>
         )}
 
@@ -298,7 +337,15 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
               <AttributeTreeCollapsed onExpand={toggleTree} />
             )}
 
-            <div className="flex-1 relative flex flex-col">
+            {loadingFormId && formDetailQuery.isFetching ? (
+              <div className="flex-1 bg-bg1 p-8 overflow-hidden">
+                <div className={`${treeOpen && propsPanelOpen ? 'max-w-2xl' : 'max-w-3xl'} mx-auto flex flex-col gap-3`}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-[72px] w-full" />
+                  ))}
+                </div>
+              </div>
+            ) : (
               <Canvas
                 fields={canvasFields}
                 attributesById={attributesById}
@@ -306,18 +353,24 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
                 onSelect={selectField}
                 onRemove={removeField}
                 onReorder={reorderFields}
+                density={treeOpen && propsPanelOpen ? 'compact' : 'wide'}
               />
+            )}
 
-              {selectedField && selectedAttr && (
-                <PropertiesPanel
-                  attr={selectedAttr}
-                  field={selectedField}
-                  onClose={() => selectField(null)}
-                  onChange={(patch) => updateFieldOverrides(selectedField.attributeId, patch)}
-                  onRemove={() => removeField(selectedField.attributeId)}
-                />
-              )}
-            </div>
+            {propsPanelOpen ? (
+              <PropertiesPanel
+                attr={selectedAttr}
+                field={selectedField}
+                onDeselect={() => selectField(null)}
+                onCollapse={togglePropsPanel}
+                onChange={(patch) =>
+                  selectedField && updateFieldOverrides(selectedField.attributeId, patch)
+                }
+                onRemove={() => selectedField && removeField(selectedField.attributeId)}
+              />
+            ) : (
+              <PropertiesPanelCollapsed onExpand={togglePropsPanel} />
+            )}
           </>
         )}
       </div>
@@ -330,6 +383,29 @@ export function DesignerPage({ onGoToHome, initialEntityId }: Props) {
           mode={mode}
           fields={canvasFields}
           attributesById={attributesById}
+        />
+      )}
+
+      <ConfirmModal
+        open={deleteFormConfirm}
+        title="Eliminar formulario"
+        message={`¿Eliminar el formulario "${formName}"? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        danger
+        onConfirm={confirmDeleteForm}
+        onCancel={() => setDeleteFormConfirm(false)}
+      />
+
+      {active && entity && (
+        <ManageFormsModal
+          open={manageOpen}
+          onClose={() => setManageOpen(false)}
+          connectionId={active.id}
+          entityId={entity.id}
+          entityName={entity.name}
+          currentFormId={formId}
+          onAfterDelete={handleAfterDelete}
         />
       )}
     </main>

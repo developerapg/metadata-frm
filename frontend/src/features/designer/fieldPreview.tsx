@@ -2,16 +2,17 @@ import type { LogicalDataType } from '../../types/entity';
 
 /**
  * Asociación dataType → componente de preview (Vision §5.2).
- * En Fase 6 son read-only/disabled — el modal de Vista Previa los renderiza tal cual,
- * el FieldCard del canvas los muestra como ejemplo. Sin lógica de valores reales.
+ * Read-only en el canvas. El placeholder real (override del campo) se inyecta para previsualizar.
  */
 export function FieldPreviewInput({
   dataType,
   label,
+  placeholder,
   disabled = true,
 }: {
   dataType: LogicalDataType;
   label?: string;
+  placeholder?: string;
   disabled?: boolean;
 }) {
   const base =
@@ -31,13 +32,13 @@ export function FieldPreviewInput({
       return <input type="datetime-local" disabled={disabled} className={base} />;
     case 'integer':
     case 'decimal':
-      return <input type="number" disabled={disabled} placeholder="0" className={base} />;
+      return <input type="number" disabled={disabled} placeholder={placeholder ?? '0'} className={base} />;
     case 'uuid':
       return (
         <input
           type="text"
           disabled={disabled}
-          placeholder="00000000-0000-…"
+          placeholder={placeholder ?? '00000000-0000-…'}
           className={`${base} font-mono`}
         />
       );
@@ -46,12 +47,12 @@ export function FieldPreviewInput({
         <textarea
           disabled={disabled}
           rows={2}
-          placeholder="{}"
+          placeholder={placeholder ?? '{}'}
           className={`${base} font-mono resize-none`}
         />
       );
     case 'string':
     default:
-      return <input type="text" disabled={disabled} placeholder="Texto…" className={base} />;
+      return <input type="text" disabled={disabled} placeholder={placeholder ?? 'Texto…'} className={base} />;
   }
 }

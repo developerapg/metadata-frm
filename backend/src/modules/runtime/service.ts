@@ -443,8 +443,10 @@ function resolveListColumns(
   attrIdToContent: Map<string, { id: string; content: AttributeContent }>,
   attrs: AttributeContent[],
 ): RuntimeColumn[] {
-  if (form.mode === 'list') {
-    return form.fields
+  // Forms unificados: las columnas del listado son los fields del form.
+  // Si el form no tiene fields (caso degenerado o legacy), caer a PK + primeros 5 atributos.
+  if (form.fields.length > 0) {
+    const cols = form.fields
       .map((f): RuntimeColumn | null => {
         const a = attrIdToContent.get(f.attributeId);
         if (!a) return null;
@@ -458,6 +460,7 @@ function resolveListColumns(
         };
       })
       .filter((c): c is RuntimeColumn => c !== null);
+    if (cols.length > 0) return cols;
   }
   const pk = attrs.filter((a) => a.metadata.isPrimaryKey);
   const rest = attrs.filter((a) => !a.metadata.isPrimaryKey).slice(0, 5);
